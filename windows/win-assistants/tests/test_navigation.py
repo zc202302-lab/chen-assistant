@@ -25,6 +25,7 @@ class NavigationTests(unittest.TestCase):
         self.app.enabled_vars = {m.key: tk.BooleanVar(value=True) for m in MODULES}
         self.app.sms_code_var = tk.StringVar(value="123456")
         self.app.startup_var = tk.BooleanVar(value=False)
+        self.app.tray_work_time_var = tk.BooleanVar(value=False)
         self.app.update_status_var = tk.StringVar(value="就绪")
         self.app.batch_status_var = tk.StringVar(value="批量添加：尚未执行")
         self.app.update_progress_var = tk.DoubleVar(value=0)
@@ -131,7 +132,7 @@ class NavigationTests(unittest.TestCase):
         self.app._show_settings_page()
         self.root.update()
         self.assertTrue(self.app.settings_page.winfo_ismapped())
-        self.assertEqual(sum(isinstance(w, ttk.Checkbutton) for w in self.descendants(self.app.settings_page)), 1)
+        self.assertEqual(sum(isinstance(w, ttk.Checkbutton) for w in self.descendants(self.app.settings_page)), 2)
         self.assertFalse(any(isinstance(w, ttk.Button) and w.cget("text") in
                              ("短信连接", "久坐设置", "号码提醒设置", "重新连接", "重新启动")
                              for w in self.descendants(self.app.settings_page)))
@@ -279,7 +280,7 @@ class SedentaryConfirmationSettingsTests(unittest.TestCase):
             self.assertIn("无人确认（秒）", labels)
             fields = [w for w in widgets if w.winfo_class() == "TSpinbox" and str(w.cget("textvariable")) == str(app.presence_grace_var)]
             self.assertEqual(len(fields), 1)
-            fields[0].set("5")
+            app.presence_grace_var.set(5)
             app._start_detector = Mock()
             with patch.object(app.settings, "save") as save, patch("sedentary.ui.messagebox.showinfo"), patch("sedentary.ui.messagebox.showerror") as error:
                 app.save_settings()

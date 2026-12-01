@@ -190,7 +190,7 @@ jobs:
               "exe_url": f"https://assistant.ziboxiaozhushou.cn/static/win-assistants/win-assistants.exe?version={version}&sha={sha256}",
               "sha256": sha256,
               "size": int(size),
-              "notes": f"v{version}：托盘图标默认显示本轮已工作分钟，超出99分钟显示99+，悬停查看准确时长。",
+              "notes": f"v{version}：设置可开启托盘工作分钟，默认显示软件图标。",
           }
           Path(target).write_text(
               json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
