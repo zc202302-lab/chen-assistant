@@ -132,13 +132,13 @@ class NavigationTests(unittest.TestCase):
         self.app._show_settings_page()
         self.root.update()
         self.assertTrue(self.app.settings_page.winfo_ismapped())
-        self.assertEqual(sum(isinstance(w, ttk.Checkbutton) for w in self.descendants(self.app.settings_page)), 1)
+        self.assertEqual(sum(isinstance(w, ttk.Checkbutton) for w in self.descendants(self.app.settings_page)), 2)
         self.assertFalse(any(isinstance(w, ttk.Button) and w.cget("text") in
                              ("短信连接", "久坐设置", "号码提醒设置", "重新连接", "重新启动")
                              for w in self.descendants(self.app.settings_page)))
         self.assertFalse(any(p.winfo_ismapped() for p in self.app.module_pages.values()))
         self.assertEqual(sum(isinstance(w, ttk.Button) and w.cget("text") == "检查更新"
-                             for w in self.descendants(self.app.settings_page)), 1)
+                             for w in self.descendants(self.app.settings_page)), 2)
 
     def test_todo_due_popup_and_cross_client_completion(self):
         panel = self.app.todo_panel
