@@ -63,15 +63,20 @@ def status_text(status: dict[str, object]) -> str:
     return f"工作中 · {int(work_seconds // 60)} 分钟"
 
 
-def tray_text(status: dict[str, object] | None) -> str:
+def tray_work_minutes(status: dict[str, object] | None) -> int | None:
     """Current detection cycle, never stale/malformed or wall-clock uptime."""
     if not status:
-        return "win-assistants"
+        return None
     try:
         seconds = float(status.get("work_seconds", 0) or 0)
         if not math.isfinite(seconds):
-            return "win-assistants"
+            return None
         minutes = int(max(0.0, seconds) // 60)
     except (TypeError, ValueError, OverflowError):
-        return "win-assistants"
-    return f"已工作{minutes}分钟"
+        return None
+    return minutes
+
+
+def tray_text(status: dict[str, object] | None) -> str:
+    minutes = tray_work_minutes(status)
+    return "win-assistants" if minutes is None else f"已工作{minutes}分钟"
