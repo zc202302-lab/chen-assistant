@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from win_assistants.sedentary import app_data_dir, read_status, send_command, status_text, tray_text
+from win_assistants.sedentary import app_data_dir, read_status, send_command, status_text, tray_text, tray_work_minutes
 
 
 class SedentaryBridgeTests(unittest.TestCase):
@@ -70,8 +70,8 @@ class TrayWorkTimeTests(unittest.TestCase):
         source=Path(__file__).parents[1]/"win_assistants"/"app.py"
         tree=ast.parse(source.read_text(encoding="utf-8"))
         owner=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=="WinAssistantsApp")
-        owner.body=[n for n in owner.body if isinstance(n,ast.FunctionDef) and n.name in {"_poll","_refresh_tray_work_time"}]
-        namespace={"queue":queue,"sedentary_tray_text":tray_text,"sedentary_status_text":status_text}
+        owner.body=[n for n in owner.body if isinstance(n,ast.FunctionDef) and n.name in {"_poll","_refresh_tray_work_time","_tray_label"}]
+        namespace={"queue":queue,"tray_work_minutes":tray_work_minutes,"sedentary_tray_text":tray_text,"sedentary_status_text":status_text}
         module=ast.Module(body=[ast.ImportFrom(module="__future__",names=[ast.alias(name="annotations")],level=0),owner],type_ignores=[])
         exec(compile(ast.fix_missing_locations(module),str(source),"exec"),namespace)
         WinAssistantsApp=namespace["WinAssistantsApp"]
@@ -84,15 +84,17 @@ class TrayWorkTimeTests(unittest.TestCase):
         app=WinAssistantsApp.__new__(WinAssistantsApp)
         app.root,app.manager,app.todo_panel=Mock(),Mock(),Mock()
         app.tray_icon=Tray()
+        app._tray_image=Mock(side_effect=lambda label: label)
         app.status_vars={"sedentary":Mock()}
         app.sms_receiver=SimpleNamespace(events=Queue())
         app.number_inbox_receiver=SimpleNamespace(events=Queue())
         app.todo_receiver=SimpleNamespace(events=Queue())
         app._maybe_show_scheduled_number_reminder=Mock()
-        for status in [{"work_seconds":125},{"work_seconds":179},{"work_seconds":180},None]:
+        for status in [{"work_seconds":125},{"work_seconds":179},{"work_seconds":180},{"work_seconds":6000},{"work_seconds":6060},None]:
             namespace['read_sedentary_status']=Mock(return_value=status)
             app._poll()
-        self.assertEqual(app.tray_icon.writes,["已工作2分钟","已工作3分钟","win-assistants"])
+        self.assertEqual(app.tray_icon.writes,["已工作2分钟","已工作3分钟","已工作100分钟","已工作101分钟","win-assistants"])
+        self.assertEqual([call.args[0] for call in app._tray_image.call_args_list], ["2","3","99+","0"])
         self.assertEqual(app.root.after.call_args.args[0],1500)
 
 

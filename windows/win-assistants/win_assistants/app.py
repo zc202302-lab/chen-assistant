@@ -22,7 +22,7 @@ from .work_todos import TodoReceiver
 from .todo_panel import TodoPanel
 from .reminder_policy import allows, scheduled_key, effective_policy
 from .sms import SmsReceiver, migrate_legacy_config, protect_secret, unprotect_secret
-from .sedentary import read_status as read_sedentary_status, send_command as send_sedentary_command, status_text as sedentary_status_text, tray_text as sedentary_tray_text
+from .sedentary import read_status as read_sedentary_status, send_command as send_sedentary_command, status_text as sedentary_status_text, tray_text as sedentary_tray_text, tray_work_minutes
 from .startup import is_startup_enabled, set_startup, stop_legacy_foxmail_processes, take_over_legacy_startup
 from .updater import fetch_manifest, launch_replacement, newer_version_available, stage_update, verify_staged_startup
 
@@ -469,11 +469,33 @@ class WinAssistantsApp:
             except Exception:
                 pass
 
+    @staticmethod
+    def _tray_image(label: str):
+        from PIL import Image, ImageDraw, ImageFont
+
+        image = Image.new("RGBA", (64, 64))
+        draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle((1, 1, 62, 62), radius=12, fill="#123C35")
+        font = ImageFont.load_default(size={1: 50, 2: 42, 3: 30}[len(label)])
+        left, top, right, bottom = draw.textbbox((0, 0), label, font=font)
+        draw.text(((64-right-left)/2, (64-bottom-top)/2), label,
+                  font=font, fill="white", stroke_width=1)
+        return image
+
+    @staticmethod
+    def _tray_label(status: dict[str, object] | None) -> str:
+        minutes = tray_work_minutes(status) or 0
+        return "99+" if minutes > 99 else str(minutes)
+
     def _refresh_tray_work_time(self, status: dict[str, object] | None) -> None:
         icon = getattr(self, "tray_icon", None)
         if icon is not None:
             try:
                 title = sedentary_tray_text(status)
+                label = self._tray_label(status)
+                if getattr(self, "_tray_icon_label", None) != label:
+                    icon.icon = self._tray_image(label)
+                    self._tray_icon_label = label
                 if icon.title != title:
                     icon.title = title
             except Exception:
@@ -1059,18 +1081,15 @@ class WinAssistantsApp:
     def _start_tray(self) -> bool:
         try:
             import pystray
-            from PIL import Image, ImageDraw
-
-            image = Image.new("RGBA", (64, 64), GREEN)
-            draw = ImageDraw.Draw(image)
-            draw.rounded_rectangle((7, 7, 57, 57), radius=13, fill=GREEN, outline="white", width=4)
-            draw.text((18, 14), "W", fill="white")
+            status = read_sedentary_status()
+            self._tray_icon_label = self._tray_label(status)
+            image = self._tray_image(self._tray_icon_label)
             menu = pystray.Menu(
                 pystray.MenuItem("打开 win-assistants", lambda *_args: self.ui_actions.put("show"), default=True),
                 pystray.MenuItem("检查更新", lambda *_args: self.ui_actions.put("check_updates")),
                 pystray.MenuItem("退出", lambda *_args: self.ui_actions.put("exit")),
             )
-            self.tray_icon = pystray.Icon("win-assistants", image, sedentary_tray_text(read_sedentary_status()), menu)
+            self.tray_icon = pystray.Icon("win-assistants", image, sedentary_tray_text(status), menu)
             self.tray_icon.run_detached()
             return True
         except Exception:
