@@ -138,7 +138,7 @@ class NavigationTests(unittest.TestCase):
                              for w in self.descendants(self.app.settings_page)))
         self.assertFalse(any(p.winfo_ismapped() for p in self.app.module_pages.values()))
         self.assertEqual(sum(isinstance(w, ttk.Button) and w.cget("text") == "检查更新"
-                             for w in self.descendants(self.app.settings_page)), 2)
+                             for w in self.descendants(self.app.settings_page)), 1)
 
     def test_todo_due_popup_and_cross_client_completion(self):
         panel = self.app.todo_panel
