@@ -48,7 +48,7 @@ def dashboard_v027(request: Request, home: str = 'payment'):
         }
         wait_notice, wait_initiate, wait_payment, done_payment = [], [], [], []
         for c in customers:
-            if not c['payment_enabled'] or not customer_is_due(conn, c['id']):
+            if not customer_is_due(conn, c['id']):
                 continue
             s = effective_status(c)
             item = {'id': c['id'], 'name': c['name']}

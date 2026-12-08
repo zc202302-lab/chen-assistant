@@ -187,7 +187,7 @@ def dashboard(request: Request):
         customers = conn.execute('SELECT * FROM customers ORDER BY updated_at DESC').fetchall()
         wait_notice, wait_payment, done_payment = [], [], []
         for c in customers:
-            if not c['payment_enabled'] or not customer_is_due(conn, c['id']):
+            if not customer_is_due(conn, c['id']):
                 continue
             s = effective_status(c)
             item = {'id':c['id'],'name':c['name']}
@@ -287,12 +287,12 @@ def customer_detail(request: Request, customer_id: int):
 
 @app.post('/customers/{customer_id}/edit')
 def customer_edit(request: Request, customer_id: int, csrf: str=Form(...), name: str=Form(...), group_code: str=Form(''), tax_id: str=Form(''), relation_summary: str=Form(''),
-                  payment_enabled: str=Form('0'), employee_own: str=Form(''), employee_share: str=Form(''), leased_own: str=Form(''), leased_other: str=Form(''), other_status: str=Form('')):
+                  employee_own: str=Form(''), employee_share: str=Form(''), leased_own: str=Form(''), leased_other: str=Form(''), other_status: str=Form('')):
     try: require_csrf(request.state.session, csrf)
     except ValueError: raise HTTPException(403)
     with db() as conn:
-        conn.execute('''UPDATE customers SET name=?,group_code=?,tax_id=?,relation_summary=?,payment_enabled=?,employee_own=?,employee_share=?,leased_own=?,leased_other=?,other_status=?,updated_at=? WHERE id=?''',
-                     (name.strip(),group_code.strip(),tax_id.strip(),relation_summary.strip(),1 if payment_enabled=='1' else 0,
+        conn.execute('''UPDATE customers SET name=?,group_code=?,tax_id=?,relation_summary=?,employee_own=?,employee_share=?,leased_own=?,leased_other=?,other_status=?,updated_at=? WHERE id=?''',
+                     (name.strip(),group_code.strip(),tax_id.strip(),relation_summary.strip(),
                       employee_own.strip(),employee_share.strip(),leased_own.strip(),leased_other.strip(),other_status.strip(),now_iso(),customer_id))
     return RedirectResponse(f'/customers/{customer_id}#overview',303)
 

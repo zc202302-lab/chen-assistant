@@ -41,7 +41,7 @@ def first_route(path: str, method: str):
 def write_fixture(path: Path):
     workbook = xlsxwriter.Workbook(str(path))
     group = workbook.add_worksheet('集团')
-    group.write_row(0, 0, GROUP_HEADERS)
+    group.write_row(0, 0, [*GROUP_HEADERS, '启用缴费'])
     group.write_row(1, 0, ['G001', '测试集团甲', 'g-test-001', '913700001', '重点客户', '是'])
     group.write_row(2, 0, ['G002', '测试集团乙', 'g-test-002', '913700002', '', '否'])
 

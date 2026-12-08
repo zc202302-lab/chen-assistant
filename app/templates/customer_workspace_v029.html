@@ -20,7 +20,6 @@
               <label>集团编码<input name="group_code" value="{{ customer.group_code }}"></label>
               <label>税号<input name="tax_id" value="{{ customer.tax_id }}"></label>
               <label>客情概述<textarea name="relation_summary" rows="3">{{ customer.relation_summary }}</textarea></label>
-              <label class="check"><input type="checkbox" name="payment_enabled" value="1" {% if customer.payment_enabled %}checked{% endif %}> 启用缴费提醒</label>
               <button class="primary">保存修改</button>
             </form>
           </details>

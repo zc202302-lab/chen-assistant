@@ -47,7 +47,7 @@ MAX_ROWS_PER_SECTION = 20000
 
 CUSTOMER_FIELDS = [
     ('客户名称', 'name'), ('集团编码', 'group_code'), ('税号', 'tax_id'), ('客情概述', 'relation_summary'),
-    ('启用缴费', 'payment_enabled'), ('缴费显示属性1', 'payment_display_attr_1'), ('缴费显示属性2', 'payment_display_attr_2'),
+    ('缴费显示属性1', 'payment_display_attr_1'), ('缴费显示属性2', 'payment_display_attr_2'),
     ('邮件主题', 'mail_subject'), ('邮件正文', 'mail_body'), ('TXT附件名称', 'attachment_filename'),
     ('员工自有', 'employee_own'), ('员工共享', 'employee_share'), ('租赁自有', 'leased_own'),
     ('租赁其他', 'leased_other'), ('其他状态', 'other_status'),
@@ -229,7 +229,7 @@ def _customer_payload(conn, customer, template):
     mail = _get_template(conn, customer_id)
     info = {
         'name': customer['name'] or '', 'group_code': customer['group_code'] or '', 'tax_id': customer['tax_id'] or '',
-        'relation_summary': customer['relation_summary'] or '', 'payment_enabled': '是' if customer['payment_enabled'] else '否',
+        'relation_summary': customer['relation_summary'] or '',
         'payment_display_attr_1': _display_attr_label(template, customer['payment_display_attr_1'] or ''),
         'payment_display_attr_2': _display_attr_label(template, customer['payment_display_attr_2'] or ''),
         'mail_subject': mail['subject'], 'mail_body': mail['body'], 'attachment_filename': mail['attachment_filename'],
@@ -391,10 +391,6 @@ def _parse_sheet(conn, sheet_name: str, cells: dict[str, str], template) -> tupl
     name = _normalize_name(info.get('name', ''))
     if not name:
         errors.append({'sheet': sheet_name, 'row': start + 1, 'message': '客户名称不能为空'})
-    enabled = _parse_yes_no(info.get('payment_enabled', ''), True)
-    if enabled is None:
-        errors.append({'sheet': sheet_name, 'row': 0, 'message': '启用缴费只能填写“是”或“否”'})
-        enabled = True
     group_code = _normalize_identifier(info.get('group_code', ''))
     tax_id = _normalize_identifier(info.get('tax_id', ''))
     if name:
@@ -410,7 +406,7 @@ def _parse_sheet(conn, sheet_name: str, cells: dict[str, str], template) -> tupl
         display2 = next((k for k in valid_keys if k != display1), display1)
     customer = {
         'sheet': sheet_name, 'name': name, 'group_code': group_code, 'tax_id': tax_id,
-        'relation_summary': _normalize_name(info.get('relation_summary', '')), 'payment_enabled': bool(enabled),
+        'relation_summary': _normalize_name(info.get('relation_summary', '')),
         'payment_display_attr_1': display1, 'payment_display_attr_2': display2,
         'mail_subject': str(info.get('mail_subject', '') or '').strip(), 'mail_body': str(info.get('mail_body', '') or ''),
         'attachment_filename': str(info.get('attachment_filename', '') or '').strip(),
@@ -563,7 +559,7 @@ def _commit(payload: dict) -> dict:
             if existing: raise ValueError(f'{field}已存在：{existing["name"]}')
         for unit in payload['customers']:
             c = unit['customer']
-            cur = conn.execute('''INSERT INTO customers(name,group_code,tax_id,relation_summary,payment_enabled,payment_period,employee_own,employee_share,leased_own,leased_other,other_status,payment_display_attr_1,payment_display_attr_2,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', (c['name'], c['group_code'], c['tax_id'], c['relation_summary'], 1 if c['payment_enabled'] else 0, period, c['employee_own'], c['employee_share'], c['leased_own'], c['leased_other'], c['other_status'], c['payment_display_attr_1'], c['payment_display_attr_2'], now, now))
+            cur = conn.execute('''INSERT INTO customers(name,group_code,tax_id,relation_summary,payment_period,employee_own,employee_share,leased_own,leased_other,other_status,payment_display_attr_1,payment_display_attr_2,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', (c['name'], c['group_code'], c['tax_id'], c['relation_summary'], period, c['employee_own'], c['employee_share'], c['leased_own'], c['leased_other'], c['other_status'], c['payment_display_attr_1'], c['payment_display_attr_2'], now, now))
             customer_id = int(cur.lastrowid); created_ids.append(customer_id)
             _save_template(conn, customer_id, c['mail_subject'], c['mail_body'], c['attachment_filename'])
             for x in unit['entities']: conn.execute('INSERT INTO customer_entities(customer_id,name,group_code,tax_id) VALUES(?,?,?,?)', (customer_id, x['name'], x['group_code'], x['tax_id']))

@@ -142,7 +142,6 @@
     syncInput('.v023-customer-edit input[name="group_code"]', freshDocument);
     syncInput('.v023-customer-edit input[name="tax_id"]', freshDocument);
     syncInput('.v023-customer-edit textarea[name="relation_summary"]', freshDocument);
-    syncInput('.v023-customer-edit input[name="payment_enabled"]', freshDocument);
 
     const freshTitle = freshDocument.querySelector('title')?.textContent?.trim();
     if (freshTitle && document.title !== freshTitle) document.title = freshTitle;
