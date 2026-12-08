@@ -19,7 +19,7 @@ def seed():
     with db() as conn:
         ensure_v031(conn)
         for idx,(name,notified,completed,notified_at,initiated_at,paid_at) in enumerate(stages,1):
-            cid=int(conn.execute('''INSERT INTO customers(name,group_code,payment_enabled,payment_period,notified,completed,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)''',(name,f'V1511-{idx}',1,period,notified,completed,now,now)).lastrowid)
+            cid=int(conn.execute('''INSERT INTO customers(name,group_code,payment_enabled,payment_period,notified,completed,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)''',(name,f'V1511-{idx}',0,period,notified,completed,now,now)).lastrowid)
             ids[name]=cid
             conn.execute('''INSERT INTO services(customer_id,service_type,number,account,monthly_fee,payment_cycle,payment_interval_months,active_from_period,source_row,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?)''',(cid,'成员',f'1380000010{idx}',f'ACCT{idx}',100+idx,'月',1,period,idx,idx*10))
             if notified_at or initiated_at or paid_at:

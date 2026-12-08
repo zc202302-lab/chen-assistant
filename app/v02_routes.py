@@ -70,7 +70,7 @@ def dashboard_v02(request: Request):
         customers = conn.execute('SELECT * FROM customers ORDER BY updated_at DESC').fetchall()
         wait_notice, wait_payment, done_payment = [], [], []
         for customer in customers:
-            if not customer['payment_enabled'] or not customer_is_due(conn, customer['id']):
+            if not customer_is_due(conn, customer['id']):
                 continue
             status = effective_status(customer)
             item = {'id': customer['id'], 'name': customer['name']}

@@ -117,11 +117,11 @@ def import_xlsm(path: str | Path, replace: bool = True):
                 else:
                     contact_rows.append((kind,nm,rel))
             cur = conn.execute('''INSERT INTO customers
-                (source_sheet,name,group_code,tax_id,relation_summary,payment_enabled,notified,completed,payment_period,
+                (source_sheet,name,group_code,tax_id,relation_summary,notified,completed,payment_period,
                  employee_own,employee_share,leased_own,leased_other,other_status,created_at,updated_at)
-                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',(
+                 VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',(
                 sheet_name,name,group_code,tax_id,'\n'.join(relation_summary_parts),
-                flag(c.get('A5','0')), flag(c.get('B5','0')), flag(c.get('C5','0')), current_period,
+                flag(c.get('B5','0')), flag(c.get('C5','0')), current_period,
                 c.get('B18',''), c.get('C18',''), c.get('B20',''), c.get('C20',''), c.get('A22',''), now, now
             ))
             customer_id = cur.lastrowid

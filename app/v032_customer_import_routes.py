@@ -32,7 +32,7 @@ MAX_PROMOTIONS = 10000
 TOKEN_RE = re.compile(r'^[A-Za-z0-9_-]{20,80}$')
 CELL_RE = re.compile(r'^([A-Z]+)(\d+)$')
 
-GROUP_HEADERS = ['导入编号', '集团名称', '集团编码', '税号', '客情概述', '启用缴费']
+GROUP_HEADERS = ['导入编号', '集团名称', '集团编码', '税号', '客情概述']
 SERVICE_HEADERS = [
     '业务编号', '集团导入编号', '业务类型', '成员/户名', '号码', '账号', '缴费金额', '金额模式',
     '缴费周期', '下次缴费月份', '付款方式', '发票类型', '套餐类型', '上次缴费日期', '备注'
@@ -255,16 +255,12 @@ def _validate_workbook(path: Path, filename: str) -> dict:
         name = _normalize_name(raw['集团名称'])
         group_code = _normalize_identifier(raw['集团编码'])
         tax_id = _normalize_identifier(raw['税号'])
-        enabled = _parse_yes_no(raw['启用缴费'], True)
         if not import_id:
             errors.append({'sheet': '集团', 'row': row, 'message': '导入编号不能为空'})
         elif import_id in group_ids:
             errors.append({'sheet': '集团', 'row': row, 'message': f'导入编号 {import_id} 重复'})
         if not name:
             errors.append({'sheet': '集团', 'row': row, 'message': '集团名称不能为空'})
-        if enabled is None:
-            errors.append({'sheet': '集团', 'row': row, 'message': '启用缴费只能填写“是”或“否”'})
-            enabled = True
         for value, seen, field in (
             (name, seen_names, '集团名称'), (group_code, seen_codes, '集团编码'), (tax_id, seen_tax, '税号')
         ):
@@ -277,7 +273,7 @@ def _validate_workbook(path: Path, filename: str) -> dict:
                 seen[key] = row
         item = {
             'import_id': import_id, 'name': name, 'group_code': group_code, 'tax_id': tax_id,
-            'relation_summary': _normalize_name(raw['客情概述']), 'payment_enabled': bool(enabled), 'source_row': row,
+            'relation_summary': _normalize_name(raw['客情概述']), 'source_row': row,
         }
         groups.append(item)
         if import_id and import_id not in group_ids:
@@ -505,9 +501,9 @@ def _commit_payload(payload: dict) -> dict:
         for group in payload['groups']:
             cur = conn.execute(
                 '''INSERT INTO customers
-                   (name,group_code,tax_id,relation_summary,payment_enabled,payment_period,created_at,updated_at)
-                   VALUES(?,?,?,?,?,?,?,?)''',
-                (group['name'], group['group_code'], group['tax_id'], group['relation_summary'], 1 if group['payment_enabled'] else 0, period, now, now),
+                   (name,group_code,tax_id,relation_summary,payment_period,created_at,updated_at)
+                   VALUES(?,?,?,?,?,?,?)''',
+                (group['name'], group['group_code'], group['tax_id'], group['relation_summary'], period, now, now),
             )
             customer_id = int(cur.lastrowid)
             customer_map[group['import_id']] = customer_id
@@ -604,11 +600,9 @@ def _build_template() -> bytes:
     dictionary = workbook.add_worksheet('_字典')
     dictionary.write_column('A1', ['金额模式', '固定', '变动'])
     dictionary.write_column('B1', ['缴费周期', '每月', '3个月', '6个月', '12个月'])
-    dictionary.write_column('C1', ['是否', '是', '否'])
     dictionary.write_column('D1', ['现有业务类型'] + service_types)
     workbook.define_name('ModeList', "='_字典'!$A$2:$A$3")
     workbook.define_name('CycleList', "='_字典'!$B$2:$B$5")
-    workbook.define_name('YesNoList', "='_字典'!$C$2:$C$3")
     dictionary.hide()
 
     def setup_sheet(name: str, headers: list[str], widths: list[int]):
@@ -622,10 +616,9 @@ def _build_template() -> bytes:
         worksheet.autofilter(0, 0, 1000, len(headers) - 1)
         return worksheet
 
-    group = setup_sheet('集团', GROUP_HEADERS, [13, 28, 18, 24, 36, 12])
+    group = setup_sheet('集团', GROUP_HEADERS, [13, 28, 18, 24, 36])
     group.set_column('A:A', 13, text_fmt)
     group.set_column('C:D', 24, text_fmt)
-    group.data_validation('F2:F1001', {'validate': 'list', 'source': '=YesNoList', 'input_title': '启用缴费', 'input_message': '请选择“是”或“否”；留空默认“是”'})
     group.write_comment('A1', '必填。建议 G001、G002…，只用于本Excel内部关联。')
     group.write_comment('B1', '必填。与现有集团同名会被判定为重复客户。')
 
