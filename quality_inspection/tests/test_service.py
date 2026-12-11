@@ -148,6 +148,15 @@ class ServiceTests(unittest.TestCase):
             with self.assertRaises(ValueError):self.store.record_dir(path)
         self.assertEqual(self.client.get(P+'/results/'+identity).status_code,200)
 
+    def test_retry_can_complete_a_previously_missing_audio_manifest(self):
+        job=self.job();identity=self.record(job,'QA-recovery')
+        content=b'newly-recovered-audio'
+        self.assertEqual(self.record(job,'QA-recovery',content),identity)
+        headers={**self.headers,'X-Job-Id':job['id'],'X-Job-Lease':job['lease'],'X-Record-Id':identity}
+        response=self.client.put(P+'/agent/audio',headers=headers,content=content)
+        self.assertEqual(response.status_code,200,response.text)
+        with self.store.db() as db:self.assertEqual(db.execute('SELECT audio_ready FROM records WHERE id=?',(identity,)).fetchone()[0],1)
+
     def test_bulk_delete_removes_all_matching_qa_materials_only(self):
         first=self.job();a=self.record(first,'QA-shared');self.complete(first)
         second=self.job();b=self.record(second,'QA-shared');c=self.record(second,'QA-keep')

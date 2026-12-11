@@ -366,10 +366,10 @@ def create_app(root=None):
             db.execute('BEGIN IMMEDIATE');store.leased(db,job_id,worker['id'],data.get('lease'))
             old=db.execute('SELECT id,audio_sha,audio_ready FROM records WHERE job_id=? AND source_key=?',(job_id,data['source_key'])).fetchone()
             identity=old['id'] if old else uuid.uuid4().hex
-            if old and old['audio_sha']!=sha:raise ValueError('同一服务原声发生变化，请重新建立任务。')
-            db.execute('INSERT INTO records(id,job_id,source_key,metadata,report,transcript,audio_sha,audio_size) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(job_id,source_key) DO UPDATE SET metadata=excluded.metadata,report=excluded.report,transcript=excluded.transcript',
+            if old and old['audio_ready'] and old['audio_sha']!=sha:raise ValueError('同一服务已完成上传的原声发生变化，请重新建立任务。')
+            db.execute('INSERT INTO records(id,job_id,source_key,metadata,report,transcript,audio_sha,audio_size) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(job_id,source_key) DO UPDATE SET metadata=excluded.metadata,report=excluded.report,transcript=excluded.transcript,audio_ready=CASE WHEN records.audio_sha IS excluded.audio_sha THEN records.audio_ready ELSE 0 END,audio_sha=excluded.audio_sha,audio_size=excluded.audio_size',
                        (identity,job_id,data['source_key'],json.dumps(metadata,ensure_ascii=False),json.dumps(data['report'],ensure_ascii=False),json.dumps(data['transcript'],ensure_ascii=False),sha,size))
-        return {'ok':True,'id':identity,'audio_ready':bool(old and old['audio_ready'])}
+        return {'ok':True,'id':identity,'audio_ready':bool(old and old['audio_ready'] and old['audio_sha']==sha)}
 
     @app.put(PREFIX+'/agent/audio')
     async def upload_audio(request:Request):
