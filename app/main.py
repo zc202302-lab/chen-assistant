@@ -86,3 +86,13 @@ async def stop_number_retention_worker():
     if hasattr(app.state, 'number_retention_worker'):
         app.state.number_retention_stop.set()
         await app.state.number_retention_worker
+
+
+@app.middleware('http')
+async def isolated_quality_inspection_transport(request, call_next):
+    # This outer transport bypasses the main account/session and business database.
+    # Only the exact new namespace is forwarded to an independent local process.
+    if request.url.path == '/quality-inspection' or request.url.path.startswith('/quality-inspection/'):
+        from .quality_inspection_proxy import forward
+        return await forward(request)
+    return await call_next(request)

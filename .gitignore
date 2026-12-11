@@ -31,3 +31,7 @@ backup/
 
 # 系统杂项
 .DS_Store
+
+# Independent quality execution environment and private runtime
+quality_inspection/agent-env/
+quality_inspection/private/
