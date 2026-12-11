@@ -38,6 +38,16 @@ if [[ "$DEPLOY_FROM_REV" != "$END_REV" ]]; then
 else
   : > "$CHANGED_FILE_LIST"
 fi
+# Bootstrap the installed legacy dispatcher only for an exclusively quality
+# release. Any main-app, dependency or other runtime change follows the full path.
+if [[ -f /usr/local/sbin/chen-assistant-auto-deploy ]] && ! grep -q '^QUALITY_CHANGED=' /usr/local/sbin/chen-assistant-auto-deploy && [[ -f quality_inspection/deploy/legacy-dispatch.sh ]]; then
+  source quality_inspection/deploy/legacy-dispatch.sh
+  if quality_only_changes "$CHANGED_FILE_LIST"; then
+    bash quality_inspection/deploy/install.sh
+    echo "Independent quality update and legacy dispatcher upgrade verified; main site restart skipped"
+    exit 0
+  fi
+fi
 SERVICE_USER="$(systemctl show "$SERVICE" -p User --value)"; [[ -n "$SERVICE_USER" ]] || SERVICE_USER="root"
 SERVICE_GROUP="$(systemctl show "$SERVICE" -p Group --value)"; [[ -n "$SERVICE_GROUP" ]] || SERVICE_GROUP="$SERVICE_USER"
 mkdir -p "$BACKUP_DIR"; TS="$(date +%Y%m%d-%H%M%S)"; BACKUP_FILE="$BACKUP_DIR/app.db.$TS"

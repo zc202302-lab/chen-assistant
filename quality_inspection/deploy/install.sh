@@ -70,6 +70,13 @@ systemctl enable chen-quality-inspection >/dev/null
 systemctl restart chen-quality-inspection
 for _ in $(seq 1 30); do
   if curl -fsS --max-time 2 http://127.0.0.1:8121/quality-inspection/health >/dev/null; then
+    DISPATCH_SOURCE="$SOURCE/../scripts/auto_deploy_main.sh"
+    if [[ -f /usr/local/sbin/chen-assistant-auto-deploy && -f "$DISPATCH_SOURCE" ]]; then
+      # Replace atomically: a currently running shell keeps its old file handle.
+      DISPATCH_TEMP="$(mktemp /usr/local/sbin/.chen-quality-dispatch.XXXXXX)"
+      install -m 0755 "$DISPATCH_SOURCE" "$DISPATCH_TEMP"
+      mv -f "$DISPATCH_TEMP" /usr/local/sbin/chen-assistant-auto-deploy
+    fi
     echo 'Independent quality service verified. Setup code is in its private keys/setup-code file.'
     exit 0
   fi
