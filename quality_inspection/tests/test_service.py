@@ -89,6 +89,12 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(claimed['payload']['source_job'],job['id'])
         self.assertEqual(len(claimed['payload']['rules']),1)
 
+    def test_disabling_computer_revokes_running_lease(self):
+        job=self.job()
+        self.assertEqual(self.post('/devices/'+self.device+'/disable').status_code,303)
+        self.assertEqual(self.client.get(P+'/agent/claim',headers=self.headers).status_code,401)
+        with self.store.db() as db:self.assertEqual(db.execute('SELECT status FROM jobs WHERE id=?',(job['id'],)).fetchone()[0],'cancelled')
+
     def test_secret_storage_and_rendering(self):
         response=self.post('/settings',provider='deepseek',model='deepseek-flash',mode='high',api_key='VERY-SECRET-KEY',
             platform_username='test',platform_password='VERY-SECRET-PASS',output_tokens='0',timeout_seconds='600')

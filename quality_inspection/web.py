@@ -215,7 +215,7 @@ def create_app(root=None):
         await form(request)
         with store.db() as db:
             db.execute('UPDATE devices SET enabled=0 WHERE id=?',(identity,))
-            db.execute("UPDATE jobs SET cancel=1,status='cancelled' WHERE device_id=? AND status='queued'",(identity,))
+            db.execute("UPDATE jobs SET cancel=1,status='cancelled' WHERE device_id=? AND status IN ('queued','running')",(identity,))
         return redirect('/devices')
 
     @app.get(PREFIX+'/rules')
@@ -240,10 +240,16 @@ def create_app(root=None):
         return redirect('/rules')
 
     @app.get(PREFIX+'/results')
-    def results(request:Request,q:str='',decision:str=''):
-        with store.db() as db:rows=[decode_record(row) for row in db.execute('SELECT * FROM records ORDER BY rowid DESC LIMIT 2000')]
-        rows=[r for r in rows if (not q or q in json.dumps(r['metadata'],ensure_ascii=False)) and (not decision or r['report'].get('decision','')==decision)]
-        return page(request,'results.html',tab='results',rows=rows,q=q,decision=decision)
+    def results(request:Request,q:str='',decision:str='',number:int=1):
+        number=max(1,number);where=[];values=[]
+        if q:where.append('instr(metadata,?)>0');values.append(q)
+        if decision:where.append("json_extract(report,'$.decision')=?");values.append(decision)
+        condition=' WHERE '+' AND '.join(where) if where else ''
+        with store.db() as db:
+            total=db.execute('SELECT count(*) FROM records'+condition,values).fetchone()[0]
+            # Never load every transcript just to render the result index on a 2GB server.
+            rows=[decode_record(row) for row in db.execute("SELECT id,metadata,report,review,audio_ready,'{}' AS transcript FROM records"+condition+' ORDER BY rowid DESC LIMIT 100 OFFSET ?',(*values,(number-1)*100))]
+        return page(request,'results.html',tab='results',rows=rows,q=q,decision=decision,number=number,pages=max(1,(total+99)//100),total=total)
 
     def get_record(identity):
         with store.db() as db:row=db.execute('SELECT * FROM records WHERE id=?',(identity,)).fetchone()

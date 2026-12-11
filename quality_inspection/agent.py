@@ -66,6 +66,7 @@ class Agent:
         with httpx.Client(timeout=httpx.Timeout(120,connect=15),follow_redirects=False,trust_env=False) as client:
             response=client.request(method or ('POST' if data is not None else 'GET'),self.url+'/agent/'+path,
                 json=data,content=content,headers={'Authorization':'Bearer '+self.token,**(headers or {})})
+            if response.status_code in (401,403):self.cancel.set()
             if response.status_code!=200:raise RuntimeError('质检网站通信失败，请检查连接码、网络或任务状态。')
             return response.json()
 
