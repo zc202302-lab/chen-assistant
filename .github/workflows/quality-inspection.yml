@@ -1,0 +1,24 @@
+name: Independent quality inspection checks
+on:
+  pull_request:
+    paths: ['quality_inspection/**', 'app/quality_inspection_proxy.py', 'app/main.py', 'app/templates/base.html', '.github/workflows/quality-inspection.yml']
+  push:
+    branches: [main, feat/isolated-quality-inspection]
+    paths: ['quality_inspection/**', 'app/quality_inspection_proxy.py', 'app/main.py', 'app/templates/base.html', '.github/workflows/quality-inspection.yml']
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r quality_inspection/requirements.txt
+      - run: python -m unittest discover -s quality_inspection/tests -v
+      - run: python -m compileall -q quality_inspection app/quality_inspection_proxy.py
+      - run: bash -n quality_inspection/deploy/install.sh scripts/auto_deploy_main.sh deploy.sh
+      - run: pip install playwright==1.65.3
+      - run: python -m quality_inspection.tests.browser_smoke

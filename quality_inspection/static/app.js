@@ -1,0 +1,13 @@
+(()=>{'use strict';
+document.querySelectorAll('[data-refresh]').forEach(b=>b.addEventListener('click',()=>location.reload()));
+document.querySelectorAll('[data-confirm]').forEach(b=>b.addEventListener('click',e=>{if(!confirm(b.dataset.confirm))e.preventDefault();}));
+document.querySelectorAll('[data-copy-previous]').forEach(b=>b.addEventListener('click',async()=>{const t=b.previousElementSibling;try{await navigator.clipboard.writeText(t.value);b.textContent='已复制';}catch{t.select();b.textContent='请复制所选内容';}}));
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(t=>{const selected=t===b;t.setAttribute('aria-selected',String(selected));document.getElementById(t.dataset.tab).hidden=!selected;});}));
+const provider=document.querySelector('select[name=provider]');if(provider)provider.addEventListener('change',()=>{document.querySelector('[name=model]').value=provider.value==='cmecloud'?'glm-5.3':'deepseek-flash';document.querySelector('[name=mode]').value=provider.value==='cmecloud'?'max':'off';});
+const audio=document.getElementById('record-audio'),map=document.getElementById('audio-map');if(!audio||!map)return;
+const metadata=JSON.parse(map.textContent),clock=s=>{const v=s.split(':').map(Number);return v.length===3&&v.every(Number.isFinite)?v[0]*3600+v[1]*60+v[2]:NaN;};
+const position=stamp=>{const offset=(clock(stamp)-clock(metadata.audio.start||metadata.start)+86400)%86400;if(!Number.isFinite(offset))return NaN;const timeline=metadata.audio.timeline||[];const part=timeline.find(p=>p.source_start<=offset&&offset<p.source_end);if(part)return part.audio_start+offset-part.source_start;if(timeline.length)return timeline.reduce((a,b)=>Math.abs(a.source_start-offset)<Math.abs(b.source_start-offset)?a:b).audio_start;return offset;};
+document.querySelectorAll('[data-jump]').forEach(el=>{const jump=()=>{const offset=position(el.dataset.jump);if(Number.isFinite(offset)){audio.currentTime=offset;audio.play().catch(()=>{});}};el.addEventListener('click',jump);if(el.tagName==='SPAN')el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();jump();}});});
+let active=null;const sentences=[...document.querySelectorAll('.sentence')].map(el=>({el,start:position(el.dataset.jump),duration:Number(el.dataset.duration)||1}));
+audio.addEventListener('timeupdate',()=>{const found=sentences.find(s=>s.start<=audio.currentTime&&audio.currentTime<s.start+s.duration);if(found?.el===active)return;if(active)active.classList.remove('playing');active=found?.el||null;if(active){active.classList.add('playing');if(!document.getElementById('dialogue').hidden)active.scrollIntoView({block:'nearest',behavior:'smooth'});}});
+})();
