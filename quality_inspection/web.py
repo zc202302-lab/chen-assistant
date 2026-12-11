@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from .store import Store, digest
+from .engine.report_text import judgment_reason
 
 PREFIX='/quality-inspection'
 VERSION='0.1.0'
@@ -47,6 +48,7 @@ def create_app(root=None):
     app=FastAPI(title='推诿质检',version=VERSION,lifespan=lifespan,docs_url=None,redoc_url=None,openapi_url=None)
     app.state.store=store
     templates=Jinja2Templates(directory=HERE/'templates')
+    templates.env.filters['judgment_reason']=judgment_reason
     app.mount(PREFIX+'/assets',StaticFiles(directory=HERE/'static'),name='qi-assets')
 
     def page(request,name,**data):

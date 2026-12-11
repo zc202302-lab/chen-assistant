@@ -118,7 +118,9 @@ def main():
                 life.click()
                 expect(page).to_have_url('http://127.0.0.1:8141/life')
                 sidebar_links = page.locator('[data-sidebar-navigation] a')
-                expect(sidebar_links).to_have_count(2)
+                expect(sidebar_links).to_have_count(3)
+                assert sidebar_links.evaluate_all('(links) => links.map(a=>a.getAttribute("href"))') == ['/life','/quality-inspection','/account/security']
+                expect(page.locator('[data-sidebar-navigation] a[href="/quality-inspection"]')).to_have_text('推诿质检')
                 expect(page.locator('[data-sidebar-navigation] a[href="/life"]')).to_be_hidden()
                 expect(page.locator('[data-sidebar-navigation] a[href="/account/security"]')).to_be_hidden()
                 page.locator('.global-primary-nav > a[href="/"]').click()
