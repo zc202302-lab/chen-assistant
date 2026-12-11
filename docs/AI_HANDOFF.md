@@ -4,7 +4,7 @@
 
 - 用户授权开发、测试并部署独立推诿质检模块。活动分支 `feat/isolated-quality-inspection`；主站仅新增左侧入口、精确命名空间 HTTP 转发及独立服务部署钩子。
 - 模块自有账户、会话、SQLite、密钥、任务队列、录音及报告目录。服务器程序 `/opt/chen-quality-inspection`，数据 `/var/lib/chen-quality-inspection`；Windows 采集端默认 `%LOCALAPPDATA%/ChenQualityInspection`。不复用主站业务和数据，也不修改原 `D:\Tools\客服系统`。
-- 独立服务12项自动化检查已通过；主站导航及稳定性检查通过。其余回归、浏览器验收、CI与线上部署尚在进行，不能称为已上线。
+- PR #207 已建立。独立服务13项自动化检查、迁移采集核心54项回归、电脑与手机宽度浏览器验收通过；主站导航、稳定性、架构治理和自动部署契约通过。首轮独立模块CI、主站稳定性及原助手隔离CI通过，全站回归仍在运行。线上部署尚未完成，不能称为已上线。
 - 新模块说明见 `quality_inspection/README.md`。唯一下一步：完成回归与发布，验证公网独立服务及执行电脑真实采集。
 
 ## 上一阶段（历史：网站1.8.14）（2026-12-08，Asia/Shanghai）

@@ -33,9 +33,13 @@ trap 'rm -f "$CHANGED_FILE_LIST" "$DEPLOY_SCRIPT"' EXIT
 
 git diff --name-only "$START_REV" "$TARGET_REV" > "$CHANGED_FILE_LIST"
 WEB_CHANGED=0
+QUALITY_CHANGED=0
 while IFS= read -r path; do
   [[ -z "$path" ]] && continue
   case "$path" in
+    quality_inspection/*)
+      QUALITY_CHANGED=1
+      ;;
     app/*|storage_node/*|requirements.txt|deploy.sh)
       WEB_CHANGED=1
       break
@@ -45,6 +49,11 @@ done < "$CHANGED_FILE_LIST"
 
 if [[ "$WEB_CHANGED" -ne 1 ]]; then
   git merge --ff-only "$TARGET_REV"
+  if [[ "$QUALITY_CHANGED" -eq 1 ]]; then
+    bash quality_inspection/deploy/install.sh
+    echo "Independent quality service updated; main website restart skipped"
+    exit 0
+  fi
   echo "main advanced with no Web runtime changes; production service restart skipped"
   exit 0
 fi

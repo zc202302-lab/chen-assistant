@@ -123,6 +123,10 @@ if grep -q '^REMOTE_STORAGE_BASE_URL=' .env 2>/dev/null && grep -q '^REMOTE_STOR
 else
   echo "ℹ 客户资料模块已安装；远程存储尚未配置时会在页面提示。"
 fi
+if [[ -f quality_inspection/deploy/install.sh ]]; then
+  echo "→ 安装/更新独立推诿质检服务（独立进程、数据库与文件目录）"
+  bash quality_inspection/deploy/install.sh
+fi
 echo "===== 晨的助手 v${EXPECTED_VERSION} 更新完成 ====="; echo "代码：$(git rev-parse --short HEAD)"; echo "备份：${BACKUP_FILE:-无}"
 
 

@@ -1,0 +1,20 @@
+{
+  "source": "客服系统客户端 2026-12-11，77项测试通过；自动登录已实测",
+  "files": {
+    "audit.py": "de4ce53a0f93342908d18707ec80a464eb31c4d02bd8f3c7cb42abc12e049b04",
+    "analysis_backend.py": "52c3697825d119dcaa87e321345992fb8335b3f1e308f92860f53cda2b60226e",
+    "audio_evidence.py": "5cee7358d0e01845cf2ab7c71b2d1514968332553eec3956729d2e2b18ca93c3",
+    "batch_inspection.py": "29bda7f500d882a1c445c367c9008a4c691802526d07f3fee7e5b125f8f18c3f",
+    "platform_filters.py": "38bdc352244614e466af96810d6644414fbb8d3c31b6d421091c3cd54e70a51f",
+    "platform_login.py": "2c853cf8197ac472dabe9185342116bc435e589dea13600a083699c156fef1b0",
+    "record_identity.py": "8b8f4caf2ee7592003c2ebe8ef8ac12d2e1020655fb7f34c71601e644c204938",
+    "report_text.py": "f60027f9e928ad59295c2a83735773cb497e5bb59ac9251b3e922416cd331d0b",
+    "result_store.py": "365f0e505f44f0facf1538d4df1d61c0ef4b5af0d5d4d0111675192338a60a37",
+    "rule_learning.py": "2a6b62083cd97312fd7d4489784db92e9444943de49e2580f51068d8e4a213e5",
+    "rule_store.py": "b41b13231dc8a12c43753c2f9d3cf3aa71b329740024473dc2c64b0de7b359ab",
+    "storage_paths.py": "6b6af6700e9f928cbd4f820d500a27667d2ad1fd0dcfa7feb15cb0d931dd7bdd"
+  },
+  "adaptations": [
+    "storage_paths.py 使用独立 QI_AGENT_DATA_ROOT；不访问原客户端配置或结果"
+  ]
+}
