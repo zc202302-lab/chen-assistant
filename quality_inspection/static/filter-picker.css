@@ -1,0 +1,41 @@
+.task-create>summary{padding:2px 0 18px}
+.task-form{margin-top:4px}
+.task-form>.grid{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px 22px;align-items:start}
+.task-form .grid>label,.filter-field{display:grid;gap:8px;margin:0;min-width:0}
+.filter-field>span{display:flex;align-items:center;gap:8px}
+.filter-field small{font-size:12px;color:#72838e;font-weight:400}
+.task-form .grid input,.task-form .grid select{height:44px;min-width:0}
+.filter-picker{position:relative;min-width:0;width:100%}
+.picker-toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-width:0;height:44px;padding:7px 34px 7px 11px;background:#fff;border:1px solid #c8d5dd;border-radius:7px;color:#243342;text-align:left;font-size:15px;transition:border-color .15s,box-shadow .15s}
+.picker-toggle:hover{border-color:#6c9da5}
+.picker-toggle:focus-visible,.filter-picker.is-open .picker-toggle{outline:0;border-color:#14717d;box-shadow:0 0 0 3px #14717d18}
+.picker-toggle:disabled{background:#f5f7f9;color:#94a1aa;cursor:default;border-color:#dce4e9}
+.picker-summary{display:flex;align-items:center;gap:5px;min-width:0;flex:1;overflow:hidden}
+.picker-chip,.picker-value{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.picker-chip{padding:1px 7px;background:#eaf3f4;border:1px solid #d7e8ea;border-radius:4px;color:#235f68;font-size:14px}
+.picker-more{flex-shrink:0;padding:1px 6px;background:#eaf3f4;border-radius:4px;font-size:13px;color:#235f68}
+.picker-placeholder{color:#85949f}
+.picker-arrow{position:absolute;right:13px;top:17px;width:7px;height:7px;border-right:1.5px solid #7f929d;border-bottom:1.5px solid #7f929d;transform:rotate(45deg)}
+.filter-picker.is-open .picker-arrow{top:20px;transform:rotate(225deg)}
+.picker-clear{position:absolute;right:29px;top:9px;padding:0;width:24px;height:26px;border:0;border-radius:4px;background:white;color:#80929b;font-size:20px;line-height:1}
+.filter-picker.has-value .picker-toggle{padding-right:60px}
+.picker-clear:hover{background:#f0f4f6;color:#304c58}
+.picker-panel{position:fixed;z-index:1000;padding:10px 0 0;border:1px solid #dce5ea;border-radius:9px;background:#fff;box-shadow:0 10px 30px #223d5126;font-size:15px;color:#243342;overflow:hidden}
+.picker-search-box{padding:0 10px 9px}
+.picker-search{height:36px;width:100%;padding:6px 10px;font-size:14px;border-color:#d6e1e7;border-radius:5px;background:#f8fafb}
+.picker-search:focus{outline:0;border-color:#42909a;box-shadow:0 0 0 2px #14717d12;background:white}
+.picker-options{overflow-y:auto;overscroll-behavior:contain;padding:2px 5px 6px}
+.picker-option{display:flex;align-items:flex-start;gap:10px;width:100%;padding:9px 10px;border:0;border-radius:5px;background:white;color:#354b58;text-align:left;font-size:14px;line-height:1.5}
+.picker-option:hover,.picker-option:focus-visible{background:#f0f6f7;outline:0}
+.picker-option[aria-selected=true]{background:#edf6f6;color:#146773}
+.picker-option-label{overflow-wrap:anywhere}
+.picker-check{flex-shrink:0;width:16px;height:16px;margin-top:2px;border:1px solid #b9cad4;border-radius:3px;background:white}
+.picker-option[aria-selected=true] .picker-check{background:#14717d;border-color:#14717d;position:relative}
+.picker-option[aria-selected=true] .picker-check:after{content:'';position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.picker-footer{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid #edf1f4;background:#fafcfd}
+.picker-count{margin-right:auto;font-size:12px;color:#7c8e99}
+.picker-reset,.picker-done{padding:4px 10px;font-size:13px;border-radius:5px;line-height:1.6}
+.picker-reset{background:transparent;color:#637b89;border-color:transparent}
+.picker-empty{padding:24px 14px;color:#8898a3;text-align:center;font-size:14px}
+@media(max-width:760px){.task-form>.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.task-create{padding:16px}.picker-toggle{font-size:14px}.filter-field>span,.task-form .grid>label{font-size:14px}.filter-field small{font-size:11px}.picker-panel{font-size:14px}}
+@media(max-width:380px){.task-form>.grid{grid-template-columns:minmax(0,1fr)}}

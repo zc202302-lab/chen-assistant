@@ -25,7 +25,7 @@ from .store import Store, digest
 from .engine.report_text import judgment_reason
 
 PREFIX='/quality-inspection'
-VERSION='0.1.0'
+VERSION='0.1.1'
 HERE=Path(__file__).resolve().parent
 
 
