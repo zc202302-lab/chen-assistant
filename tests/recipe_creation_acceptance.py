@@ -78,8 +78,13 @@ def main():
             # Rename and move an entire group without separating its materials.
             card.get_by_label('环节名称', exact=True).fill('腌制')
             page.locator('[data-add-group]').click()
+            menu = page.locator('[data-section-links]')
+            menu.get_by_text('1 · 腌制', exact=True).click()
+            expect(card).to_be_visible()
+            expect(page.locator('[data-raw-material-list]')).to_be_hidden()
             card.get_by_role('button', name='下移环节', exact=True).click()
             card.get_by_role('button', name='上移环节', exact=True).click()
+            menu.get_by_text('2 · 环节 2', exact=True).click()
             page.locator('[data-recipe-group]').last.get_by_label('删除环节', exact=True).click()
             expect(page.locator('[data-recipe-group]').first.locator('.recipe-material')).to_have_count(2)
             page.locator('[data-add-group]').click()
@@ -162,6 +167,8 @@ def main():
             raw_row = page.locator('[data-raw-material-list] .recipe-material').last
             raw_row.get_by_label('原料名称', exact=True).fill('另一种鱼')
             raw_row.get_by_label('用量', exact=True).fill('500')
+            page.locator('[data-section-picker]').select_option(label='1 · 腌制')
+            expect(raw_row).to_be_hidden()
             page.locator('[data-recipe-group]').first.locator('[data-add-ingredient]').click()
             water = page.locator('[data-recipe-group]').first.locator('.recipe-material').last
             water.get_by_label('原料名称', exact=True).fill('清水')
