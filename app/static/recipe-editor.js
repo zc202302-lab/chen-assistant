@@ -6,12 +6,75 @@
   const list = editor.querySelector('[data-ingredient-list]');
   const rawList = editor.querySelector('[data-raw-material-list]');
   const groups = () => [...list.querySelectorAll('[data-recipe-group]')];
+  const pane = editor.querySelector('.recipe-pane');
+  const links = editor.querySelector('[data-section-links]');
+  const picker = editor.querySelector('[data-section-picker]');
+  const metadata = editor.querySelector('.recipe-metadata');
+  const raw = rawList.closest('section');
+  const steps = editor.querySelector('[data-step-list]');
+  const sectionFor = field => field.closest('[data-recipe-group], .v10-step-edit, .recipe-raw-section, .recipe-metadata');
+  let active = raw;
+  let entries = [];
+
+  function show(section, reset = true) {
+    active = section;
+    metadata.closest('section').hidden = section !== metadata;
+    raw.hidden = section !== raw;
+    list.closest('section').hidden = !list.contains(section);
+    steps.closest('section').hidden = !steps.contains(section);
+    entries.forEach(({node}, i) => {
+      if (node !== metadata) node.hidden = node !== section;
+      links.children[i].setAttribute('aria-current', node === section ? 'true' : 'false');
+      if (node === section) picker.selectedIndex = i;
+    });
+    if (reset) pane.scrollTop = 0;
+    const current = links.children[picker.selectedIndex];
+    if (current.offsetTop < links.scrollTop || current.offsetTop + current.offsetHeight > links.scrollTop + links.clientHeight) {
+      links.scrollTop = current.offsetTop - links.clientHeight / 2;
+    }
+  }
+
+  function refreshIndex() {
+    const previous = entries.findIndex(item => item.node === active);
+    entries = [
+      {node: metadata, title: '菜谱信息'},
+      {node: raw, title: '原料'},
+      ...groups().map((node, i) => ({node, title: (i + 1) + ' · ' + (node.querySelector('[data-group-name]').value.trim() || '未命名环节')})),
+      ...Array.from(steps.children, (node, i) => ({node, title: '步骤 ' + (i + 1) + ' · ' + (node.querySelector('[name=step_title]').value.trim() || '未命名')}))
+    ];
+    entries.forEach(({title, node}, i) => {
+      if (!links.children[i]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.addEventListener('click', () => show(entries[i].node));
+        links.append(button);
+        picker.add(new Option());
+      }
+      const button = links.children[i];
+      button.textContent = button.title = picker.options[i].text = title;
+      button.classList.toggle('recipe-divider', node === list.firstElementChild || node === steps.firstElementChild);
+    });
+    while (links.children.length > entries.length) links.lastElementChild.remove();
+    picker.length = entries.length;
+    if (pane.contains(active)) show(active, false);
+    else show(entries[Math.max(1, previous - 1)].node);
+  }
+  picker.addEventListener('change', () => show(entries[picker.selectedIndex].node));
+  // Let the browser focus the first invalid control even if its panel was hidden.
+  let revealing = false;
+  editor.addEventListener('invalid', event => {
+    if (revealing) return;
+    revealing = true;
+    setTimeout(() => { revealing = false; }, 0);
+    const section = sectionFor(event.target);
+    if (section && section !== active) show(section);
+  }, true);
   const sync = () => {
     const cards = groups();
     const names = cards.map(card => card.querySelector('[data-group-name]').value.trim());
     cards.forEach((card, index) => {
       const input = card.querySelector('[data-group-name]');
-      input.setCustomValidity(['原料','主材'].includes(names[index]) ? '原料请在上方独立列表添加。' : names.filter(name => name === names[index]).length > 1 ? '环节名称重复，请使用不同名称。' : '');
+      input.setCustomValidity(['原料','主材'].includes(names[index]) ? '原料请在“原料”列表添加。' : names.filter(name => name === names[index]).length > 1 ? '环节名称重复，请使用不同名称。' : '');
       card.querySelectorAll('[name=ingredient_group]').forEach(field => { field.value = names[index] || '配料'; });
       card.querySelector('[data-group-up]').disabled = index === 0;
       card.querySelector('[data-group-down]').disabled = index === cards.length - 1;
@@ -46,15 +109,22 @@
         editor.querySelector('[data-raw-total]').textContent = `合计 ${Math.round(total * 100) / 100} g`; 
       }
     }
+    editor.querySelector('[data-recipe-summary]').textContent =
+      editor.querySelector('[name=name]').value + ' · ' + editor.querySelector('[data-raw-total]').textContent;
   };
   editor.addEventListener('input', event => {
-    if (event.target.matches('[data-group-name], [name=ingredient_amount], [name=ingredient_unit], [name=ingredient_name]')) sync();
+    if (event.target.matches('[data-group-name], [name=step_title]')) refreshIndex();
+    if (event.target.matches('[name=name], [data-group-name], [name=ingredient_amount], [name=ingredient_unit], [name=ingredient_name]')) sync();
   });
   editor.addEventListener('change', event => {
     if (event.target.matches('[data-material-group]')) {
       const target = event.target.value === 'raw' ? rawList : groups()[Number(event.target.value)]?.querySelector('[data-group-materials]');
       const row = event.target.closest('.recipe-material');
-      if (target && row) target.append(row);
+      if (target && row) {
+        target.append(row);
+        show(sectionFor(row));
+        row.scrollIntoView({block: 'nearest'});
+      }
       sync();
     }
     if (event.target.matches('[name=ingredient_mode]')) {
@@ -65,6 +135,17 @@
     const button = event.target.closest('button');
     if (!button) return;
     let card = button.closest('[data-recipe-group]');
+    if (button.closest('.recipe-index [data-section-links]')) return;
+    if (button.matches('[data-add-step]')) {
+      refreshIndex();
+      show(steps.lastElementChild);
+      active.querySelector('[name=step_title]').focus();
+      return;
+    }
+    if (button.matches('[data-remove-row]')) {
+      refreshIndex();
+      return;
+    }
     if (button.matches('[data-add-raw]')) {
       rawList.append(editor.querySelector('#v10IngredientTemplate').content.cloneNode(true));
       rawList.lastElementChild.querySelector('[name=ingredient_name]').focus();
@@ -76,6 +157,8 @@
       while (existing.includes(`环节 ${number}`)) number++;
       const input = card.querySelector('[data-group-name]');
       input.value = `环节 ${number}`;
+      refreshIndex();
+      show(card);
       input.focus();
       input.select();
     } else if (card && button.matches('[data-add-ingredient]')) {
@@ -92,8 +175,10 @@
     } else if (card && button.matches('[data-group-down]') && card.nextElementSibling) {
       list.insertBefore(card.nextElementSibling, card);
     }
+    if (button.matches('[data-delete-group], [data-group-up], [data-group-down]')) refreshIndex();
     sync();
   });
+  refreshIndex();
   editor.querySelector('form').addEventListener('submit', sync);
   sync();
 })();

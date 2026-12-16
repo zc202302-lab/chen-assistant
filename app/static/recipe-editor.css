@@ -59,3 +59,45 @@
 
 .recipe-raw-section [data-raw-total]{font-size:13px;color:#475569}
 .recipe-raw-section [data-raw-material-list]{border:1px solid #e3e8ef;border-radius:8px;overflow:hidden}
+
+/* The index and save action stay available while a long ingredient list scrolls. */
+[data-grouped-recipe-editor] .v10-editor-form {
+  display:grid;
+  grid-template-columns:clamp(180px,21vw,244px) minmax(0,1fr);
+  grid-template-rows:minmax(0,1fr) auto;
+  gap:12px;
+  height:clamp(350px,calc(100dvh - 224px),960px);
+}
+.recipe-index {
+  display:flex; flex-direction:column; min-height:0; padding:10px;
+  border:1px solid #e1e7ef; border-radius:16px; background:white;
+}
+[data-section-links] { position:relative; overflow:auto; flex:1; }
+.recipe-index button {
+  display:block; width:100%; text-align:left; font:inherit; font-size:14px;
+  padding:11px 12px; border:0; border-radius:9px; background:white; color:#46566a;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer;
+}
+.recipe-index button:hover { background:#f2f6fb; }
+.recipe-index button[aria-current=true] { background:#e7f0ff; color:#184f9e; font-weight:700; }
+.recipe-index .recipe-divider { margin-top:12px; }
+.recipe-create-actions { display:flex; gap:6px; padding-top:10px; }
+.recipe-create-actions button { background:#f1f5fa; padding:10px 4px; text-align:center; font-weight:600; }
+.recipe-index [data-section-picker], .recipe-pane [hidden] { display:none!important; }
+.recipe-pane { overflow:auto; min-width:0; scroll-padding:12px; }
+[data-grouped-recipe-editor] .v10-sticky-save { grid-column:1/-1; position:static; min-width:0; }
+[data-recipe-summary] { font-size:14px; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media(max-width:1100px) {
+  [data-grouped-recipe-editor] .v10-editor-form { height:max(350px,calc(100dvh - 268px)); }
+}
+@media(max-width:760px) {
+  [data-grouped-recipe-editor] .v10-editor-form {
+    grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto;
+    gap:8px; height:max(360px,calc(100dvh - 250px - env(safe-area-inset-bottom,0px)));
+  }
+  .recipe-index { flex-direction:row; gap:6px; padding:6px; }
+  .recipe-index [data-section-picker] { display:block!important; flex:1; padding:6px; font-size:16px; }
+  .recipe-create-actions { padding:0; flex:none; }
+  .recipe-create-actions button { width:auto; padding:10px 6px; }
+  [data-section-links] { display:none; }
+}
