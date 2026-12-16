@@ -66,7 +66,7 @@
   grid-template-columns:clamp(180px,21vw,244px) minmax(0,1fr);
   grid-template-rows:minmax(0,1fr) auto;
   gap:12px;
-  height:clamp(350px,calc(100dvh - 210px),960px);
+  height:clamp(350px,calc(100dvh - 224px),960px);
 }
 .recipe-index {
   display:flex; flex-direction:column; min-height:0; padding:10px;
@@ -87,10 +87,13 @@
 .recipe-pane { overflow:auto; min-width:0; scroll-padding:12px; }
 [data-grouped-recipe-editor] .v10-sticky-save { grid-column:1/-1; position:static; min-width:0; }
 [data-recipe-summary] { font-size:14px; color:#475569; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+@media(max-width:1100px) {
+  [data-grouped-recipe-editor] .v10-editor-form { height:max(350px,calc(100dvh - 268px)); }
+}
 @media(max-width:760px) {
   [data-grouped-recipe-editor] .v10-editor-form {
     grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto;
-    gap:8px; height:max(360px,calc(100dvh - 184px - env(safe-area-inset-bottom,0px)));
+    gap:8px; height:max(360px,calc(100dvh - 250px - env(safe-area-inset-bottom,0px)));
   }
   .recipe-index { flex-direction:row; gap:6px; padding:6px; }
   .recipe-index [data-section-picker] { display:block!important; flex:1; padding:6px; font-size:16px; }

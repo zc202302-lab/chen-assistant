@@ -136,6 +136,7 @@ def main():
                     page.evaluate('() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => {})))')
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'), (width, path)
                     if label == 'edit':
+                        assert page.locator(".v10-sticky-save").evaluate("el => el.getBoundingClientRect().bottom <= innerHeight + 1")
                         # Main material inputs stay on one row even on the phone.
                         dimensions = page.locator('.recipe-material-main').first.locator('input').evaluate_all('(inputs) => inputs.map(input => {const r = input.getBoundingClientRect(); return {top:r.top,width:r.width};})')
                         assert max(d['top'] for d in dimensions) - min(d['top'] for d in dimensions) < 2, dimensions
