@@ -4,7 +4,8 @@
 
 - 用户要求减少编辑菜谱配方时的上下拖动。PR #210，分支 ui/recipe-sections-1216，功能提交 c24682da9a0055fa4ae9293681f413f3ff57109d，Web 1.8.15。网页宽屏左侧目录，窄屏选择器。原料、制作环节和步骤分区切换，保存时定位首个无效字段。
 - 核心文件 app/templates/recipe_edit_v10.html、app/static/recipe-editor.js 和 .css、tests/recipe_creation_acceptance.py。工作目录 /workspace/scratch/2f5f09259fcf/work。模板配合主站样式在 Chromium 320、390、760、780、1024、1323、1440 宽度验证切换、增删、输入保留和保存栏位置。未触及数据库、电脑客户端或质检模块。
-- 正在开发，主站查询仍为 1.8.14。下一步等待最终 PR 回归与部署预检，全部通过后合并并核对线上版本及资源。
+- 已合并 efaa23e6dad0cdbe738d26e685337d66a843842d。本地临时数据库通过 recipe_creation_contract 和 recipe_creation_acceptance（增删、排序、跨组、保存重开、换算、搜索、打印）。PR 全量验证与生产预检 49803245125、稳定性 49803244918、模块隔离 49803245028 均成功。
+- 公网核验 49807821753 于北京时间 21:30 确认 1.8.15，含 recipe-editor.js、recipe-editor.css 与仓库内容一致。未写入线上菜谱。main 追加回归 49807821694 独立运行，未将其计入以上结果。当前需求已上线，下一步按使用反馈继续。
 
 ## 上一阶段（历史：推诿质检 0.1.1，2026-12-11）
 
