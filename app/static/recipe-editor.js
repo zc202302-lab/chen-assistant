@@ -22,13 +22,13 @@
     raw.hidden = section !== raw;
     list.closest('section').hidden = !list.contains(section);
     steps.closest('section').hidden = !steps.contains(section);
-    entries.forEach(({node}, i) => {
+    entries.forEach(({node, button}, i) => {
       if (node !== metadata) node.hidden = node !== section;
-      links.children[i].setAttribute('aria-current', node === section ? 'true' : 'false');
+      button.setAttribute('aria-current', node === section ? 'true' : 'false');
       if (node === section) picker.selectedIndex = i;
     });
     if (reset) pane.scrollTop = 0;
-    const current = links.children[picker.selectedIndex];
+    const current = entries[picker.selectedIndex].button;
     if (current.offsetTop < links.scrollTop || current.offsetTop + current.offsetHeight > links.scrollTop + links.clientHeight) {
       links.scrollTop = current.offsetTop - links.clientHeight / 2;
     }
@@ -38,23 +38,32 @@
     const previous = entries.findIndex(item => item.node === active);
     entries = [
       {node: metadata, title: '菜谱信息'},
-      {node: raw, title: '原料'},
-      ...groups().map((node, i) => ({node, title: (i + 1) + ' · ' + (node.querySelector('[data-group-name]').value.trim() || '未命名环节')})),
-      ...Array.from(steps.children, (node, i) => ({node, title: '步骤 ' + (i + 1) + ' · ' + (node.querySelector('[name=step_title]').value.trim() || '未命名')}))
+      {node: raw, kind: "raw", title: '原料'},
+      ...groups().map((node, i) => ({node, kind: "group", title: (i + 1) + ' · ' + (node.querySelector('[data-group-name]').value.trim() || '未命名环节')})),
+      ...Array.from(steps.children, (node, i) => ({node, kind: "step", title: '步骤 ' + (i + 1) + ' · ' + (node.querySelector('[name=step_title]').value.trim() || '未命名')}))
     ];
-    entries.forEach(({title, node}, i) => {
-      if (!links.children[i]) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.addEventListener('click', () => show(entries[i].node));
-        links.append(button);
-        picker.add(new Option());
+    const fragment = document.createDocumentFragment();
+    const labels = {group: '制作环节', step: '制作步骤'};
+    entries.forEach((entry, i) => {
+      const {title, node, kind} = entry;
+      if (labels[kind] && entries[i - 1].kind !== kind) {
+        const heading = document.createElement('h3');
+        heading.className = 'recipe-index-heading ' + kind;
+        heading.textContent = labels[kind];
+        fragment.append(heading);
       }
-      const button = links.children[i];
-      button.textContent = button.title = picker.options[i].text = title;
-      button.classList.toggle('recipe-divider', node === list.firstElementChild || node === steps.firstElementChild);
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = kind || 'info';
+      button.textContent = button.title = title;
+      if (kind === 'group') button.setAttribute('aria-label', '环节 ' + title);
+      button.addEventListener('click', () => show(node));
+      entry.button = button;
+      fragment.append(button);
+      if (!picker.options[i]) picker.add(new Option());
+      picker.options[i].text = title;
     });
-    while (links.children.length > entries.length) links.lastElementChild.remove();
+    links.replaceChildren(fragment);
     picker.length = entries.length;
     if (pane.contains(active)) show(active, false);
     else show(entries[Math.max(1, previous - 1)].node);
