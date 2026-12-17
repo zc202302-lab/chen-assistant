@@ -1,6 +1,11 @@
 # 晨的小助手 · 项目上下文入口
 
-## 当前工作（2026-12-16，Asia/Shanghai）
+## 当前工作（2026-12-17，Asia/Shanghai）
+
+- 菜谱编辑目录区分原料、制作环节、制作步骤。Web 1.8.16，分支 ui/recipe-index-1217，PR #211，功能提交 00ae8f5b9f83eb3794c2b3573a1597e7c70fc46d。核心文件 app/static/recipe-editor.js、recipe-editor.css、app/templates/recipe_edit_v10.html、tests/recipe_creation_acceptance.py。在 /workspace/scratch/2f5f09259fcf 通过 GitHub 操作，未改数据库或电脑客户端。
+- 开发中，上一线上版本 1.8.15。下一步核对 PR 回归 50018061094、稳定性 50018060970 和模块隔离 50018061287，通过后合并并验收公网。
+
+## 历史工作（2026-12-16，Asia/Shanghai）
 
 - 用户要求减少编辑菜谱配方时的上下拖动。PR #210，分支 ui/recipe-sections-1216，功能提交 c24682da9a0055fa4ae9293681f413f3ff57109d，Web 1.8.15。网页宽屏左侧目录，窄屏选择器。原料、制作环节和步骤分区切换，保存时定位首个无效字段。
 - 核心文件 app/templates/recipe_edit_v10.html、app/static/recipe-editor.js 和 .css、tests/recipe_creation_acceptance.py。工作目录 /workspace/scratch/2f5f09259fcf/work。模板配合主站样式在 Chromium 320、390、760、780、1024、1323、1440 宽度验证切换、增删、输入保留和保存栏位置。未触及数据库、电脑客户端或质检模块。
