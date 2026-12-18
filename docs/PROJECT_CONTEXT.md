@@ -2,6 +2,11 @@
 
 ## 当前工作（2026-12-18，Asia/Shanghai）
 
+- 产品汇总及产品客户明细逐业务优先折算缴费金额，缺失或零取当月缴费，不含未确认的自动沿用金额。Web 1.8.19，fix/monthly-fallback-1218，PR #214，功能提交 4c261b512bdf7d2ac689d643abc0d7b17957f456。app/v02_routes.py、app/templates/products.html、tests/customer_order_contract.py。GitHub 接口操作，未修改生产客户。
+- 开发中，线上基准 1.8.18。隔离 SQL 验证汇总及搜索明细通过。下一步核验 PR 回归，再合并并确认公网版本。
+
+## 历史工作（2026-12-18，Asia/Shanghai）
+
 - 产品汇总及产品客户明细按业务自定义列「缴费金额」除以缴费周期月数，缺失计零。1.8.18，fix/product-revenue-1218，PR #213，提交 1d5b8e1b03d1e507175f19f103d89503b60383f7。app/v02_routes.py、app/templates/products.html、tests/customer_order_contract.py。GitHub 接口操作，未修改生产客户。
 - 已合并 25e5061dfee9cc8cb7ab96e6c9dd2078591dd595。隔离数据年缴1200、季缴90及空值合计130元/月。PR 50203740532、50203740584、50203740462 通过，提醒设置复测通过。公网 50207091537 核验 1.8.18 成功，未访问生产客户明细。main 追加回归 50207091464 独立运行。下一步按使用反馈继续。
 
