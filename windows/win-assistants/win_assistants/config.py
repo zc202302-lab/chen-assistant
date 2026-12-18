@@ -152,6 +152,8 @@ class AppConfig:
     work_todos: WorkTodosConfig = field(default_factory=WorkTodosConfig)
     reminders: ReminderConfig = field(default_factory=ReminderConfig)
 
+    tray_work_time: bool = False
+
     @classmethod
     def load(cls, defaults: dict[str, ModuleConfig] | None = None) -> "AppConfig":
         path = app_data_dir() / "config.json"
@@ -162,7 +164,7 @@ class AppConfig:
             raw = json.loads(path.read_text(encoding="utf-8"))
             for key, value in raw.get("modules", {}).items():
                 base[key] = ModuleConfig.from_dict(value)
-            return cls(bool(raw.get("start_minimized", False)), base, SmsConfig.from_dict(raw.get("sms")), NumberInboxConfig.from_dict(raw.get("number_inbox")), WorkTodosConfig.from_dict(raw.get("work_todos")), ReminderConfig.from_dict(raw.get("reminders"), NumberInboxConfig.from_dict(raw.get("number_inbox")).reminder_times))
+            return cls(bool(raw.get("start_minimized", False)), base, SmsConfig.from_dict(raw.get("sms")), NumberInboxConfig.from_dict(raw.get("number_inbox")), WorkTodosConfig.from_dict(raw.get("work_todos")), ReminderConfig.from_dict(raw.get("reminders"), NumberInboxConfig.from_dict(raw.get("number_inbox")).reminder_times), tray_work_time=raw.get("tray_work_time") is True)
         except (OSError, ValueError, TypeError):
             return cls(modules=base)
 
