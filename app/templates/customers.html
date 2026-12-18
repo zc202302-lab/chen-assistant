@@ -15,10 +15,14 @@
     <input name="q" value="{{ q }}" aria-label="搜索客户" placeholder="客户名 / 编码 / 税号 / 号码 / 账号">
     <button>搜索</button>
     {% if product %}<input type="hidden" name="product" value="{{ product }}">{% endif %}
+    {% if inactive_only %}<input type="hidden" name="status" value="inactive">{% endif %}
   </form>
 
   <div class="h-scroll customer-filter-v161" aria-label="客户业务筛选">
-    <a class="pill {% if not product %}active{% endif %}" {% if not product %}aria-current="page"{% endif %} href="/customers{% if q %}?q={{ q|urlencode }}{% endif %}">全部</a>
+    <a class="pill {% if not product and not inactive_only %}active{% endif %}" {% if not product and not inactive_only %}aria-current="page"{% endif %} href="/customers{% if q %}?q={{ q|urlencode }}{% endif %}">全部</a>
+    <a class="pill {% if inactive_only %}active{% endif %}" {% if inactive_only %}aria-current="page"{% endif %} href="/customers?status=inactive{% if q %}&q={{ q|urlencode }}{% endif %}">
+      <span>停用客户</span><b title="已停用客户总数">{{ inactive_ids|length }}</b>
+    </a>
     {% for p in product_types %}
     <a class="pill {% if product==p.service_type %}active{% endif %}" {% if product==p.service_type %}aria-current="page"{% endif %} href="/customers?product={{ p.service_type|urlencode }}{% if q %}&q={{ q|urlencode }}{% endif %}">
       <span>{{ p.service_type }}</span><b title="{{ p.service_count }}项业务">{{ p.service_count }}</b>
@@ -42,6 +46,7 @@
     <div class="customer-card-copy-v161">
       <b class="customer-card-name-v161">{{ c.name }}</b>
       <div class="customer-card-meta-v161">
+        {% if c.id in inactive_ids %}<span>已停用</span>{% endif %}
         {% if c.group_code %}<span>{{ c.group_code }}</span>{% endif %}
         <span class="customer-service-count">{{ c.service_count }}项{{ product or "业务" }}</span>
       </div>
@@ -54,7 +59,7 @@
   </a>
   </div>
   {% else %}
-  <div class="v10-empty customer-empty-v161">没有匹配的客户。</div>
+  <div class="v10-empty customer-empty-v161">{% if inactive_only and not q %}暂无停用客户。{% else %}没有匹配的客户。{% endif %}</div>
   {% endfor %}
 </section>
 {% endblock %}

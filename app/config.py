@@ -3,7 +3,7 @@ import os
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV_PATH = ROOT / ".env"
-APP_VERSION = "1.8.16"
+APP_VERSION = "1.8.17"
 
 
 def load_env(path: Path = ENV_PATH):
