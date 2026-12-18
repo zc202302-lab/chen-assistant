@@ -55,6 +55,7 @@ def check_product_revenue(client, cid):
         for sid, amount in zip(ids, [888, 777, 50, 20, 10]):
             conn.execute("""INSERT INTO payment_entries(service_id,period,amount,confirmed,created_at,updated_at)
                             VALUES(?,?,?,1,'','')""", (sid, period, amount))
+        conn.execute("UPDATE payment_entries SET source='inherited',confirmed=0 WHERE service_id=? AND period=?", (ids[2], period))
         row = next(r for r in product_summary(conn, period) if r['service_type'] == '收入测试')
         assert row['service_count'] == 5 and row['monthly_total'] == 210
         other = next(r for r in product_summary(conn, '2099-01') if r['service_type'] == '收入测试')

@@ -122,14 +122,13 @@ def _business_amount_key(conn):
                  if item['key'].startswith('custom_') and item['label'].strip() == '缴费金额'), None)
 
 
-# Fall back once per service, never to an unconfirmed carry-over or legacy monthly_fee.
+# Fall back once per service, including unreviewed amounts shown in the monthly total.
 PRODUCT_REVENUE = """COALESCE(
     NULLIF(business_monthly_amount(
         (SELECT a.value FROM service_custom_attributes a
          WHERE a.service_id=s.id AND a.attr_key=?), s.payment_interval_months), 0),
     (SELECT pe.amount FROM payment_entries pe
-     WHERE pe.service_id=s.id AND pe.period=?
-       AND (pe.source <> 'inherited' OR pe.confirmed=1)), 0)"""
+     WHERE pe.service_id=s.id AND pe.period=?), 0)"""
 
 
 def product_summary(conn, period):
