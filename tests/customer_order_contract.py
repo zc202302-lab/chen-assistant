@@ -26,6 +26,26 @@ def rendered_ids(html):
     return [int(value) for value in re.findall(r'data-customer-order-id="(\d+)"', html)]
 
 
+def check_product_revenue(client, cid):
+    from app.v028_routes import _template, TEMPLATE_META_KEY
+    from app.v027_routes import _meta_set
+    from app.v02_routes import product_summary
+    key = 'custom_abcd01234567'
+    with db() as conn:
+        template = _template(conn)
+        template.append(dict(key=key, label='缴费金额', kind='text', core=False))
+        _meta_set(conn, TEMPLATE_META_KEY, json.dumps(template))
+        for value, months in [('1,200.00', 12), ('90', 3), ('', 1), ('500', 0), (None, 1)]:
+            sid = conn.execute("""INSERT INTO services(customer_id,service_type,monthly_fee,payment_interval_months)
+                                  VALUES(?, '收入测试', 999, ?)""", (cid, months)).lastrowid
+            if value is not None:
+                conn.execute('INSERT INTO service_custom_attributes VALUES(?,?,?)', (sid, key, value))
+        row = next(r for r in product_summary(conn, '2026-12') if r['service_type'] == '收入测试')
+        assert row['service_count'] == 5 and row['monthly_total'] == 130
+    assert '¥130.00' in client.get('/products').text
+    assert '¥130.00' in client.get('/customers', params={'product':'收入测试'}).text
+
+
 def main():
     ids = seed()
     token, csrf, _ = create_session()
@@ -70,6 +90,7 @@ def main():
             codes = list(pool.map(concurrent, [expected[::-1], expected[1:] + expected[:1]]))
         assert sorted(codes) == [200, 409], codes
         assert client.get(f'/customers/{ids[0]}').status_code == 200
+        check_product_revenue(client, order()[0][0])
     with TestClient(app) as anonymous:
         assert anonymous.post('/customers/order', data={'csrf':csrf, 'revision':order()[1], 'ids_json':json.dumps(ids)}, follow_redirects=False).status_code in (302, 303, 401)
     print('customer order contract passed: persistence, filtered slots, new/delete, validation, CSRF, concurrent writes')
