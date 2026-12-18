@@ -103,14 +103,40 @@ def dashboard_v02(request: Request):
 ACTIVE_SERVICES = "(active_from_period='' OR active_from_period<=?) AND (inactive_from_period='' OR inactive_from_period>?)"
 
 
+def _business_monthly_amount(value, months):
+    import re
+    from decimal import Decimal
+
+    if not isinstance(months, int) or months <= 0:
+        return 0
+    amount = str(value or '').strip().lstrip('¥￥').removesuffix('元').strip().replace('，', ',')
+    if not re.fullmatch(r'(?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]+)?', amount):
+        return 0
+    return float(Decimal(amount.replace(',', '')) / months)
+
+
+def _business_amount_key(conn):
+    from .v028_routes import _template
+    conn.create_function('business_monthly_amount', 2, _business_monthly_amount)
+    return next((item['key'] for item in _template(conn)
+                 if item['key'].startswith('custom_') and item['label'].strip() == '缴费金额'), None)
+
+
+# Keep the business attribute independent of payment entries and legacy monthly_fee.
+PRODUCT_REVENUE = """business_monthly_amount(
+    (SELECT a.value FROM service_custom_attributes a
+     WHERE a.service_id=s.id AND a.attr_key=?), s.payment_interval_months)"""
+
+
 def product_summary(conn, period):
+    amount_key = _business_amount_key(conn)
     return conn.execute(
         f"""SELECT service_type, COUNT(*) service_count, COUNT(DISTINCT customer_id) customer_count,
-                   COALESCE(SUM(monthly_fee), 0) monthly_total
-            FROM services WHERE service_type<>'' AND {ACTIVE_SERVICES}
+                   COALESCE(SUM({PRODUCT_REVENUE}), 0) monthly_total
+            FROM services s WHERE service_type<>'' AND {ACTIVE_SERVICES}
             GROUP BY service_type
             ORDER BY customer_count DESC, service_count DESC, service_type""",
-        (period, period),
+        (amount_key, period, period),
     ).fetchall()
 
 
@@ -127,13 +153,16 @@ def customers_v02(request: Request, q: str = '', product: str = ''):
         )}
         params = [period, period]
         product_scope = ''
+        revenue = 's.monthly_fee'
         if product:
+            revenue = PRODUCT_REVENUE
+            params.append(_business_amount_key(conn))
             product_scope = ' AND service_type=?'
             params.append(product)
         sql = f"""WITH active_services AS (SELECT * FROM services WHERE {ACTIVE_SERVICES}),
                        totals AS (
-                           SELECT customer_id, COUNT(*) service_count, COALESCE(SUM(monthly_fee), 0) monthly_total
-                           FROM active_services WHERE 1=1{product_scope} GROUP BY customer_id
+                           SELECT customer_id, COUNT(*) service_count, COALESCE(SUM({revenue}), 0) monthly_total
+                           FROM active_services s WHERE 1=1{product_scope} GROUP BY customer_id
                        )
                    SELECT c.*, COALESCE(t.service_count, 0) service_count, COALESCE(t.monthly_total, 0) monthly_total
                    FROM customers c LEFT JOIN totals t ON t.customer_id=c.id WHERE 1=1"""
