@@ -1,6 +1,11 @@
 # 晨的小助手 · 项目上下文入口
 
-## 当前工作（2026-12-17，Asia/Shanghai）
+## 当前工作（2026-12-18，Asia/Shanghai）
+
+- 全部客户新增停用客户入口，使用客户级状态，支持搜索、进入详情重新启用。保留全部范围。Web 1.8.17，ui/inactive-customers-1218，PR #212，功能提交 001a76cf9749c71c863c23bdf0c6309e6acc4adc。app/v02_routes.py、app/templates/customers.html、tests/customer_order_acceptance.py。GitHub 接口操作，未修改生产客户。
+- 开发中，线上基准 1.8.16。下一步核验 PR 回归后合并并验证上线。
+
+## 历史工作（2026-12-17，Asia/Shanghai）
 
 - 菜谱编辑目录区分原料、制作环节、制作步骤。Web 1.8.16，分支 ui/recipe-index-1217，PR #211，功能提交 00ae8f5b9f83eb3794c2b3573a1597e7c70fc46d。核心文件 app/static/recipe-editor.js、recipe-editor.css、app/templates/recipe_edit_v10.html、tests/recipe_creation_acceptance.py。在 /workspace/scratch/2f5f09259fcf 通过 GitHub 操作，未改数据库或电脑客户端。
 - 已合并 564ddd79705c6d4516ebdada30840858776bcfa7，无本需求待合并分支。PR 回归 50018061094（含菜谱增删、切换、保存、重开、宽窄屏布局）、稳定性 50018060970 和模块隔离 50018061287 均通过。已查看 1440 和 390 截图。main 50021779431、50021779513 通过。公网 50021779307 初次仍为 1.8.15，重试任务 154198472920 确认已上线 1.8.16，菜谱 CSS 和 JS 与仓库一致。未写入生产菜谱。下一步按用户反馈继续。
