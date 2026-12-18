@@ -3,7 +3,7 @@
 {% block content %}
 <section class="page-head product-summary-head">
   <h1>产品汇总</h1>
-  <p>统计本月生效业务。优先按业务缴费金额 ÷ 缴费周期（月）计算。金额或周期为空或为 0 时，取该业务的本月缴费，两处均无金额时计 0 元。</p>
+  <p>统计本月生效业务。优先按业务缴费金额 ÷ 缴费周期（月）计算。金额或周期为空或为 0 时，取该业务的本月缴费（含尚未核对的沿用金额），两处均无金额时计 0 元。</p>
   <dl class="product-metrics" aria-label="产品汇总">
     <div><dt>产品类型</dt><dd>{{ products|length }}</dd></div>
     <div><dt>业务总量</dt><dd>{{ '{:,}'.format(products|sum(attribute='service_count')) }}</dd></div>
