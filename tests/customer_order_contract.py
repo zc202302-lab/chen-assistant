@@ -30,6 +30,9 @@ def check_product_revenue(client, cid):
     from app.v028_routes import _template, TEMPLATE_META_KEY
     from app.v027_routes import _meta_set
     from app.v02_routes import product_summary
+    from app.payment_v02 import current_period
+    period = current_period()
+    ids = []
     key = 'custom_abcd01234567'
     with db() as conn:
         template = _template(conn)
@@ -38,12 +41,26 @@ def check_product_revenue(client, cid):
         for value, months in [('1,200.00', 12), ('90', 3), ('', 1), ('500', 0), (None, 1)]:
             sid = conn.execute("""INSERT INTO services(customer_id,service_type,monthly_fee,payment_interval_months)
                                   VALUES(?, '收入测试', 999, ?)""", (cid, months)).lastrowid
+            ids.append(sid)
             if value is not None:
                 conn.execute('INSERT INTO service_custom_attributes VALUES(?,?,?)', (sid, key, value))
         row = next(r for r in product_summary(conn, '2026-12') if r['service_type'] == '收入测试')
         assert row['service_count'] == 5 and row['monthly_total'] == 130
     assert '¥130.00' in client.get('/products').text
     assert '¥130.00' in client.get('/customers', params={'product':'收入测试'}).text
+
+    with db() as conn:
+        conn.execute("UPDATE services SET payment_interval_months=3 WHERE id=?", (ids[2],))
+        conn.execute("INSERT INTO service_custom_attributes VALUES(?,?,'0')", (ids[4], key))
+        for sid, amount in zip(ids, [888, 777, 50, 20, 10]):
+            conn.execute("""INSERT INTO payment_entries(service_id,period,amount,confirmed,created_at,updated_at)
+                            VALUES(?,?,?,1,'','')""", (sid, period, amount))
+        row = next(r for r in product_summary(conn, period) if r['service_type'] == '收入测试')
+        assert row['service_count'] == 5 and row['monthly_total'] == 210
+        other = next(r for r in product_summary(conn, '2099-01') if r['service_type'] == '收入测试')
+        assert other['monthly_total'] == 130
+    assert '¥210.00' in client.get('/products').text
+    assert '¥210.00' in client.get('/customers', params={'product':'收入测试'}).text
 
 
 def main():

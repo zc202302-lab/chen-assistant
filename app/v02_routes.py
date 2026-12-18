@@ -122,10 +122,14 @@ def _business_amount_key(conn):
                  if item['key'].startswith('custom_') and item['label'].strip() == '缴费金额'), None)
 
 
-# Keep the business attribute independent of payment entries and legacy monthly_fee.
-PRODUCT_REVENUE = """business_monthly_amount(
-    (SELECT a.value FROM service_custom_attributes a
-     WHERE a.service_id=s.id AND a.attr_key=?), s.payment_interval_months)"""
+# Fall back once per service, never to an unconfirmed carry-over or legacy monthly_fee.
+PRODUCT_REVENUE = """COALESCE(
+    NULLIF(business_monthly_amount(
+        (SELECT a.value FROM service_custom_attributes a
+         WHERE a.service_id=s.id AND a.attr_key=?), s.payment_interval_months), 0),
+    (SELECT pe.amount FROM payment_entries pe
+     WHERE pe.service_id=s.id AND pe.period=?
+       AND (pe.source <> 'inherited' OR pe.confirmed=1)), 0)"""
 
 
 def product_summary(conn, period):
@@ -136,7 +140,7 @@ def product_summary(conn, period):
             FROM services s WHERE service_type<>'' AND {ACTIVE_SERVICES}
             GROUP BY service_type
             ORDER BY customer_count DESC, service_count DESC, service_type""",
-        (amount_key, period, period),
+        (amount_key, period, period, period),
     ).fetchall()
 
 
@@ -156,7 +160,7 @@ def customers_v02(request: Request, q: str = '', product: str = ''):
         revenue = 's.monthly_fee'
         if product:
             revenue = PRODUCT_REVENUE
-            params.append(_business_amount_key(conn))
+            params.extend((_business_amount_key(conn), period))
             product_scope = ' AND service_type=?'
             params.append(product)
         sql = f"""WITH active_services AS (SELECT * FROM services WHERE {ACTIVE_SERVICES}),
