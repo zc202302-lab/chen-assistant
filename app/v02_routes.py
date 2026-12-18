@@ -117,8 +117,14 @@ def product_summary(conn, period):
 @router.get('/customers', response_class=HTMLResponse)
 def customers_v02(request: Request, q: str = '', product: str = ''):
     period = current_period()
-    product = product.strip()
+    from .v0212_business_display_routes import CUSTOMER_RUNTIME_TABLE, _ensure_customer_runtime_v143
+    inactive_only = request.query_params.get('status') == 'inactive'
+    product = '' if inactive_only else product.strip()
     with db() as conn:
+        _ensure_customer_runtime_v143(conn)
+        inactive_ids = {row['customer_id'] for row in conn.execute(
+            f"SELECT customer_id FROM {CUSTOMER_RUNTIME_TABLE} WHERE trim(status)='inactive'"
+        )}
         params = [period, period]
         product_scope = ''
         if product:
@@ -144,13 +150,15 @@ def customers_v02(request: Request, q: str = '', product: str = ''):
             if product:
                 params.append(product)
         rows = conn.execute(sql, params).fetchall()
+        if inactive_only:
+            rows = [row for row in rows if row['id'] in inactive_ids]
         order, order_revision = directory_order(conn)
         positions = {cid: index for index, cid in enumerate(order)}
         rows = sorted(rows, key=lambda row: positions[row['id']])
         product_types = product_summary(conn, period)
     return templates.TemplateResponse('customers.html', ctx(
         request, customers=rows, q=q, product=product, product_types=product_types,
-        order_revision=order_revision,
+        order_revision=order_revision, inactive_only=inactive_only, inactive_ids=inactive_ids,
         visible_service_count=sum(row['service_count'] for row in rows),
         visible_monthly_total=sum(row['monthly_total'] for row in rows),
     ))
