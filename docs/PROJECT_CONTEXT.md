@@ -2,8 +2,12 @@
 
 ## 当前工作（2026-12-18，Asia/Shanghai）
 
-- 全部客户新增停用客户入口，使用客户级状态，支持搜索、进入详情重新启用。保留全部范围。Web 1.8.17，ui/inactive-customers-1218，PR #212，功能提交 001a76cf9749c71c863c23bdf0c6309e6acc4adc。app/v02_routes.py、app/templates/customers.html、tests/customer_order_acceptance.py。GitHub 接口操作，未修改生产客户。
-- 开发中，线上基准 1.8.16。下一步核验 PR 回归后合并并验证上线。
+- 产品汇总及产品客户明细按业务自定义列「缴费金额」除以缴费周期月数，缺失计零。1.8.18，fix/product-revenue-1218，PR #213，提交 1d5b8e1b03d1e507175f19f103d89503b60383f7。app/v02_routes.py、app/templates/products.html、tests/customer_order_contract.py。GitHub 接口操作，未修改生产客户。
+- 开发中，隔离 SQL 验证汇总及明细通过。下一步核验 PR 回归，再合并并确认公网版本。
+
+## 历史工作（2026-12-18）
+
+- 停用客户筛选 PR #212，功能提交 82e31873eeb4b9d14311a857bceca9ffe68edcf1，合并 fe5b4c63395d5e639c2ef85ba46280613000c85b。PR 50199561189、50199561274、50199561178 通过，客户停用、搜索和恢复在隔离数据验证。公网 50202784873 确认 1.8.17。main 追加回归 50202784692 在提醒设置断言失败。
 
 ## 历史工作（2026-12-17，Asia/Shanghai）
 
