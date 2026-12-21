@@ -1,6 +1,11 @@
 # 晨的小助手 · 项目上下文入口
 
-## 当前工作（2026-12-18，Asia/Shanghai）
+## 当前工作（2026-12-21，Asia/Shanghai）
+
+- 网站 1.8.21，侧边导航新增笔记并初始化首篇 AI 学习文章。feature/notes-1221，PR #216，功能 271a078。app/notes.py、notes_seed.py、templates/notes.html、static/notes.css、routing.py、schema.py。独立 SQLite 加密正文，已通过隔离 tests/notes_contract.py 和编译。无需客户端安装。
+- 开发中，main 基线 5a68e0d，待验证 PR CI、合并及网站部署；未进行登录业务验收。下一步检查 PR 测试。
+
+## 历史工作（2026-12-18，Asia/Shanghai）
 
 - 网站 1.8.20，PR #215，fix/include-unreviewed-1218，功能提交 2785578。产品汇总与产品客户明细按业务金额和周期优先折算，缺失或零时取同业务当月缴费，含未核对的沿用金额。核对流程保持原样。
 - 隔离 SQLite 已验证未核对金额、跨月排除、业务金额优先。未访问客户明细。等待自动测试和公网版本核验。
