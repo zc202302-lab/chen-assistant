@@ -14,3 +14,9 @@
 .notebook h2 { margin-top:2em; color:#11655f; font-size:21px }
 .notebook article p { font-size:17px; line-height:1.95; white-space:pre-wrap; margin:.65em 0 }
 .notebook a:hover { text-decoration:underline }
+
+.notebook .nb-table { overflow-x:auto; margin:18px 0 }
+.notebook table { width:100%; border-collapse:collapse; font-size:15px }
+.notebook th,.notebook td { padding:12px; white-space:normal; min-width:7em; text-align:left; line-height:1.65; border-bottom:1px solid #dbe6e4 }
+.notebook th { background:#e7f3f0; color:#124940 }
+.notebook h3 { margin:1.8em 0 .5em; font-size:19px }

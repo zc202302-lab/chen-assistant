@@ -38,6 +38,25 @@ def render(request, mode, **data):
     ), headers={'Cache-Control': 'private, no-store'})
 
 
+def blocks(body):
+    """Recognize Markdown tables without rendering user HTML."""
+    rows = []
+    for line in [*body.splitlines(), '']:
+        line = line.rstrip()
+        if line.startswith('|') and line.endswith('|') and line.count('|') >= 3:
+            cells = [cell.strip() for cell in line[1:-1].split('|')]
+            if len(rows) == 1 and all(c.strip(':').startswith('---') and
+                                      not c.strip(':-') for c in cells):
+                continue
+            rows.append(cells)
+            continue
+        if rows:
+            yield rows
+            rows = []
+        if line:
+            yield line
+
+
 def read_note(note_id):
     with db() as conn:
         row = conn.execute('SELECT * FROM personal_notes WHERE id=?', (note_id,)).fetchone()
@@ -66,7 +85,7 @@ def notes_new(request: Request):
 def notes_read(request: Request, note_id: int, edit: bool = False):
     session(request)
     note = read_note(note_id)
-    return render(request, 'edit' if edit and not note['archived'] else 'read', note=note)
+    return render(request, 'edit' if edit and not note['archived'] else 'read', note=note, blocks=blocks(note['body']))
 
 
 @router.post('/save')

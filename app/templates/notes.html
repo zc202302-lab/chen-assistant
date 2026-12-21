@@ -43,8 +43,15 @@
     </div>
     <article>
       <h1>{{ note.title }}</h1>
-      {% for line in note.body.splitlines() %}
-        {% if line.startswith('## ') %}<h2>{{ line[3:] }}</h2>
+      {% for line in blocks %}
+        {% if line is not string %}
+          <div class="nb-table"><table>
+          {% for row in line %}
+            <tr>{% if loop.first %}{% for cell in row %}<th scope="col">{{ cell }}</th>{% endfor %}
+            {% else %}{% for cell in row %}<td>{{ cell }}</td>{% endfor %}{% endif %}</tr>
+          {% endfor %}
+          </table></div>
+        {% elif line.startswith('## ') %}<h2>{{ line[3:] }}</h2>
         {% elif line.startswith('### ') %}<h3>{{ line[4:] }}</h3>
         {% elif line.startswith('https://') and ' ' not in line %}<p><a href="{{ line }}" rel="noreferrer" target="_blank">{{ line }}</a></p>
         {% else %}<p>{{ line }}</p>{% endif %}

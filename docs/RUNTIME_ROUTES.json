@@ -1,5 +1,37 @@
 [
   {
+    "path": "/notes",
+    "methods": [
+      "GET"
+    ],
+    "module": "app.notes",
+    "name": "notes_list"
+  },
+  {
+    "path": "/notes/new",
+    "methods": [
+      "GET"
+    ],
+    "module": "app.notes",
+    "name": "notes_new"
+  },
+  {
+    "path": "/notes/{note_id}",
+    "methods": [
+      "GET"
+    ],
+    "module": "app.notes",
+    "name": "notes_read"
+  },
+  {
+    "path": "/notes/save",
+    "methods": [
+      "POST"
+    ],
+    "module": "app.notes",
+    "name": "notes_save"
+  },
+  {
     "path": "/customers/order",
     "methods": [
       "POST"

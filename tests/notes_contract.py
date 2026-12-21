@@ -29,7 +29,9 @@ def main():
         assert client.get('/notes').status_code == 401
         client.headers['signed'] = 'yes'
         assert client.get('/notes').text.count(notes.TITLE) == 1
-        assert '正文参考资料' in client.get('/notes/1').text
+        article = client.get('/notes/1').text
+        assert '正文参考资料' in article and article.count('<table>') >= 8
+        assert list(notes.blocks('| A | B |\n| --- | --- |\n| C | D |')) == [[['A', 'B'], ['C', 'D']]]
         assert '新建笔记' in client.get('/notes/new').text
         assert client.post('/notes/save').status_code == 403
         data = dict(title='测试长文', body='<script>bad()</script>', csrf='test')
