@@ -23,6 +23,12 @@ def main():
                 request.state.session = {'csrf_token': 'test'}
             return await call_next(request)
 
+        key = config.APP_ENCRYPTION_KEY
+        config.APP_ENCRYPTION_KEY = 'invalid'
+        notes.ensure_notes_schema()
+        with notes.db() as conn:
+            assert not conn.execute('SELECT 1 FROM personal_notes').fetchone()
+        config.APP_ENCRYPTION_KEY = key
         notes.ensure_notes_schema()
         notes.ensure_notes_schema()
         client = TestClient(app)

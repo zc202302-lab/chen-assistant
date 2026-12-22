@@ -3,7 +3,7 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from . import config
-from .db import connection_scope, db, now_iso
+from .db import connection_scope, db, execute_schema, now_iso
 from .security import decrypt_secret, encrypt_secret, require_csrf
 from .templating import Jinja2Templates
 from .notes_seed import TITLE, BODY
@@ -14,15 +14,23 @@ templates = Jinja2Templates(directory=config.ROOT / 'app' / 'templates')
 
 def ensure_notes_schema(conn=None):
     with connection_scope(conn, immediate=True) as conn:
-        conn.execute("""CREATE TABLE IF NOT EXISTS personal_notes (
+        execute_schema(conn, """CREATE TABLE IF NOT EXISTS personal_notes (
             id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
             body_enc TEXT NOT NULL, updated TEXT NOT NULL,
             revision INTEGER NOT NULL DEFAULT 1, archived INTEGER NOT NULL DEFAULT 0
-        )""")
+        );""")
         if config.APP_ENCRYPTION_KEY and not conn.execute(
                 'SELECT 1 FROM personal_notes LIMIT 1').fetchone():
+            # Invalid optional encryption settings must not block other modules.
+            # Never fall back to writing plaintext. Retry on the next startup.
+            try:
+                encrypted = encrypt_secret(BODY)
+            except ValueError:
+                import logging
+                logging.getLogger(__name__).warning('Notes seed deferred: invalid encryption configuration')
+                return
             conn.execute('INSERT INTO personal_notes(title,body_enc,updated) VALUES(?,?,?)',
-                         (TITLE, encrypt_secret(BODY), now_iso()))
+                         (TITLE, encrypted, now_iso()))
 
 
 def session(request):
