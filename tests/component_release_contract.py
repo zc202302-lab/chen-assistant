@@ -1,5 +1,6 @@
 """Exercise deployed packages with real subprocesses, no production data."""
 from unittest.mock import patch
+import subprocess
 from test_payment_board_rows import test_payment_board
 from fastapi import HTTPException
 from app import component_runtime as runtime
@@ -14,7 +15,14 @@ def main():
         assert (root / name).is_symlink()
         assert runtime.component_dir(name).parent == root / 'releases'
     test_payment_board()
-    image = sanitize_image(image_bytes())
+    run = subprocess.run
+    def diagnostic(*args, **kwargs):
+        kwargs['stderr'] = subprocess.PIPE
+        result = run(*args, **kwargs)
+        assert result.returncode == 0, (result.returncode, result.stderr[-1500:])
+        return result
+    with patch.object(runtime.subprocess, 'run', side_effect=diagnostic):
+        image = sanitize_image(image_bytes())
     assert image[8:12] == b'WEBP' and b'EXIF' not in image
     for data in (b'bad', b'RIFF1234WEBPVP8X1234\x02', b'\x89PNG\r\n\x1a\n0000acTL0000'):
         try:

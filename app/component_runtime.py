@@ -2,6 +2,7 @@
 from functools import lru_cache
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
+import os
 import subprocess
 import sys
 from threading import BoundedSemaphore
@@ -45,10 +46,16 @@ def render(name, data):
     try:
         folder = component_dir(name)
         python = Path(sys.executable) if folder.parent == ROOT / 'app/components' else folder / 'env/bin/python'
+        env = {'PATH': '/usr/bin:/bin', 'VIPS_CONCURRENCY': '2', 'LANG': 'C.UTF-8'}
+        # setup-python installs libpython outside the system loader's search path.
+        if sys.platform.startswith('linux'):
+            env['LD_LIBRARY_PATH'] = str(Path(sys.base_prefix) / 'lib')
+        elif sys.platform == 'win32':
+            env['SYSTEMROOT'] = os.environ['SYSTEMROOT']
         proc = subprocess.run(
             [str(python), '-I', '-B', str(folder / 'worker.py')],
             input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            env={'PATH': '/usr/bin:/bin', 'VIPS_CONCURRENCY': '2', 'LANG': 'C.UTF-8'},
+            env=env,
             cwd=folder, timeout=25, check=False,
         )
         if name == 'images' and proc.returncode == 42:
