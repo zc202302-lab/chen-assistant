@@ -1,36 +1,56 @@
 """Personal notes for the single-account workspace."""
+import sqlite3
+from contextlib import closing, contextmanager
+from datetime import datetime, timezone
+
+from cryptography.fernet import InvalidToken
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from . import config
-from .db import connection_scope, db, execute_schema, now_iso
 from .security import decrypt_secret, encrypt_secret, require_csrf
 from .templating import Jinja2Templates
-from .notes_seed import TITLE, BODY
 
 router = APIRouter(prefix='/notes')
 templates = Jinja2Templates(directory=config.ROOT / 'app' / 'templates')
 
 
-def ensure_notes_schema(conn=None):
-    with connection_scope(conn, immediate=True) as conn:
-        execute_schema(conn, """CREATE TABLE IF NOT EXISTS personal_notes (
-            id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
-            body_enc TEXT NOT NULL, updated TEXT NOT NULL,
-            revision INTEGER NOT NULL DEFAULT 1, archived INTEGER NOT NULL DEFAULT 0
-        );""")
-        if config.APP_ENCRYPTION_KEY and not conn.execute(
-                'SELECT 1 FROM personal_notes LIMIT 1').fetchone():
-            # Invalid optional encryption settings must not block other modules.
-            # Never fall back to writing plaintext. Retry on the next startup.
-            try:
-                encrypted = encrypt_secret(BODY)
-            except ValueError:
-                import logging
-                logging.getLogger(__name__).warning('Notes seed deferred: invalid encryption configuration')
-                return
-            conn.execute('INSERT INTO personal_notes(title,body_enc,updated) VALUES(?,?,?)',
-                         (TITLE, encrypted, now_iso()))
+def now_iso():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def ensure_notes_schema(conn):
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='personal_notes'").fetchone():
+        return
+    from .notes_seed import TITLE, BODY
+    # First creation and seed are a single transaction, even on concurrent visits.
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    conn.execute("""CREATE TABLE IF NOT EXISTS personal_notes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL,
+        body_enc TEXT NOT NULL, updated TEXT NOT NULL,
+        revision INTEGER NOT NULL DEFAULT 1, archived INTEGER NOT NULL DEFAULT 0
+    )""")
+    if not conn.execute('SELECT 1 FROM personal_notes LIMIT 1').fetchone():
+        conn.execute('INSERT INTO personal_notes(title,body_enc,updated) VALUES(?,?,?)',
+                     (TITLE, encrypt_secret(BODY), now_iso()))
+
+
+@contextmanager
+def notes_db(immediate=False):
+    # Never borrow the main application's SQLite connection or startup migrations.
+    path = config.DB_PATH.with_name(config.DB_PATH.name + '.notes.sqlite3')
+    try:
+        if not config.APP_ENCRYPTION_KEY:
+            raise HTTPException(503, '笔记加密配置暂不可用')
+        with closing(sqlite3.connect(path, timeout=2)) as conn, conn:
+            conn.row_factory = sqlite3.Row
+            if immediate:
+                conn.execute('BEGIN IMMEDIATE')
+            ensure_notes_schema(conn)
+            yield conn
+    except (sqlite3.Error, InvalidToken, ValueError, OSError, ImportError) as exc:
+        raise HTTPException(503, '笔记暂不可用，请稍后重试') from exc
 
 
 def session(request):
@@ -66,18 +86,18 @@ def blocks(body):
 
 
 def read_note(note_id):
-    with db() as conn:
+    with notes_db() as conn:
         row = conn.execute('SELECT * FROM personal_notes WHERE id=?', (note_id,)).fetchone()
-    if not row:
-        raise HTTPException(404, '笔记不存在')
-    return dict(row, body=decrypt_secret(row['body_enc']))
+        if not row:
+            raise HTTPException(404, '笔记不存在')
+        return dict(row, body=decrypt_secret(row['body_enc']))
 
 
 @router.get('')
 def notes_list(request: Request, q: str = '', archived: bool = False):
     session(request)
     q = q.strip()
-    with db() as conn:
+    with notes_db() as conn:
         rows = conn.execute(
             'SELECT id,title,updated FROM personal_notes WHERE archived=? AND instr(lower(title),lower(?))>0 ORDER BY updated DESC,id DESC',
             (int(archived), q)).fetchall()
@@ -104,7 +124,7 @@ def notes_save(request: Request, csrf: str = Form(''), title: str = Form(''),
         require_csrf(session(request), csrf)
     except ValueError:
         raise HTTPException(403, '请刷新页面后重试')
-    with db(immediate=True) as conn:
+    with notes_db(immediate=True) as conn:
         if action in ('archive', 'restore'):
             target = int(action == 'archive')
             changed = conn.execute(

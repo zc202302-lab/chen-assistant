@@ -10,7 +10,6 @@ SCHEMA_STAGES = {
         ('v162_number_inbox', 'ensure_number_inbox_schema'),
     ),
     'runtime': (
-        ('notes', 'ensure_notes_schema'),
         ('account_security', 'ensure_account_schema'),
         ('business_processes', 'ensure_business_process_schema'),
         ('payment_schedule', 'ensure_payment_date_schema'),

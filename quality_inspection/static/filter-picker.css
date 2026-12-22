@@ -39,12 +39,3 @@
 .picker-empty{padding:24px 14px;color:#8898a3;text-align:center;font-size:14px}
 @media(max-width:760px){.task-form>.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}.task-create{padding:16px}.picker-toggle{font-size:14px}.filter-field>span,.task-form .grid>label{font-size:14px}.filter-field small{font-size:11px}.picker-panel{font-size:14px}}
 @media(max-width:380px){.task-form>.grid{grid-template-columns:minmax(0,1fr)}}
-
-/* Keep open panels inside the viewport even before the resize handler runs. */
-@media (max-width: 480px) {
-  .picker-panel {
-    box-sizing: border-box;
-    left: 12px !important;
-    width: calc(100% - 24px) !important;
-  }
-}
