@@ -66,9 +66,13 @@ def main():
         assert client.post('/notes/save', data=dict(data, revision=2, action='archive')).is_success
         assert '恢复' in client.get('/notes/1').text
         assert '编辑' in client.post('/notes/save', data=dict(data, revision=3, action='restore')).text
-        with notes.notes_db() as conn:
+        with sqlite3.connect(separate) as conn:
             assert '已修改' not in conn.execute('SELECT body_enc FROM personal_notes WHERE id=1').fetchone()[0]
 
+        from unittest.mock import patch
+        with patch.object(notes, '_worker', Path(folder) / 'missing.py'):
+            assert client.get('/notes').status_code == 503
+            assert client.get('/control').is_success
         separate.write_bytes(b'corrupt note database')
         assert client.get('/notes').status_code == 503
         assert client.get('/control').is_success
