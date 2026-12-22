@@ -1,6 +1,12 @@
 # 晨的小助手 · AI 开发接力文档
 
-## 当前工作（2026-12-21，Asia/Shanghai）
+## 当前工作（2026-12-22，Asia/Shanghai）
+
+- 网站 1.8.21，继续 GitHub 部署。侧栏笔记、首篇 AI 学习文章、标题检索、编辑与归档恢复。feature/notes-1221，PR #216，功能 24e5d4e（含 d95c2a3）。app/notes.py、notes_seed.py、templates/notes.html、static/notes.css、routing.py、schema.py；独立质检移动筛选框宽度修复。
+- 隔离 SQLite 测试通过（含密钥异常、幂等、CSRF 与版本冲突），Chromium 320/390/1280 宽度通过侧栏、阅读、十张表及新增测试。无需客户端安装。
+- PR 未合并。最新 8b47968 同步 deploy.sh 版本，50942501853/50942501850/50942501887 通过，完整 50942502014 进行中。前次 50939217351 job 157253182320 在 Security audit 发现 Pillow 13.0.0 CVE-2026-137940，本地复核相同。上游 f1d7ae1 源码已在隔离环境构建 13.1.0.dev0，但 pip-audit 严格模式无法核验该版本，未引入。未绕过安全检查。公网 /health 仍 1.8.20，无生产写入。下一步确认可审计的修复版本，更新依赖并完成全套验证、合并、线上核验。
+
+## 历史工作（2026-12-21，Asia/Shanghai）
 
 - 网站 1.8.21，侧边导航新增笔记并初始化首篇 AI 学习文章。feature/notes-1221，PR #216，功能 271a078。app/notes.py、notes_seed.py、templates/notes.html、static/notes.css、routing.py、schema.py。独立 SQLite 加密正文，已通过隔离 tests/notes_contract.py 和编译。无需客户端安装。
 - 开发中，main 基线 5a68e0d，待验证 PR CI、合并及网站部署；未进行登录业务验收。下一步检查 PR 测试。
