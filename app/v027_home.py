@@ -9,7 +9,7 @@ from .templating import Jinja2Templates
 
 from . import config
 from .db import db
-from .payment_v02 import customer_is_due, effective_status, current_period
+from .payment_v02 import effective_status, current_period
 from .v031_payment_workflow_routes import ensure_v031
 from .v026_routes import promotion_bucket
 
@@ -26,6 +26,8 @@ def ctx(request: Request, **extra):
 
 @router.get('/', response_class=HTMLResponse)
 def dashboard_v027(request: Request, home: str = 'payment'):
+    from .v0212_routes import customer_has_payment_rows
+
     today_iso = date.today().isoformat()
     active_home_tab = home if home in {'tasks', 'payment', 'promos', 'recent'} else 'payment'
     with db() as conn:
@@ -48,7 +50,7 @@ def dashboard_v027(request: Request, home: str = 'payment'):
         }
         wait_notice, wait_initiate, wait_payment, done_payment = [], [], [], []
         for c in customers:
-            if not customer_is_due(conn, c['id']):
+            if not customer_has_payment_rows(conn, c['id'], period):
                 continue
             s = effective_status(c)
             item = {'id': c['id'], 'name': c['name']}

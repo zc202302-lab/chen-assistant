@@ -171,8 +171,8 @@ def _schedule_state(service, runtime, period: str) -> str:
     return f"下次 {nxt.replace('-', '/')}" if nxt else '暂不缴费'
 
 
-def _payment_snapshot_base_v0212(conn, customer_id: int, period: str | None = None):
-    period = period or current_period()
+def _payment_services_for_period(conn, customer_id: int, period: str):
+    """Select workspace rows without creating or confirming payment entries."""
     rows = conn.execute(
         '''SELECT s.*, g.name invoice_group_name
            FROM services s
@@ -194,14 +194,26 @@ def _payment_snapshot_base_v0212(conn, customer_id: int, period: str | None = No
             paid_ids = {row['service_id'] for row in conn.execute('SELECT service_id FROM payment_run_service_snapshots_v03 WHERE run_id=?', (run['id'],))}
         if not paid_ids:
             paid_ids = {row['service_id'] for row in conn.execute('SELECT service_id FROM payment_entries WHERE period=? AND service_id IN (SELECT id FROM services WHERE customer_id=?)', (period, customer_id))}
-    items = []
-    required = pending = changed = zero = 0
-    total = 0.0
-    due_count = 0
     for service in rows:
         paid_visible = service['id'] in (paid_ids | prepared_ids) and runtime[service['id']]['status'] == 'active' and service_active_in_period(service, period)
         if not paid_visible and not _service_due(service, runtime[service['id']], period):
             continue
+        yield service
+
+
+def customer_has_payment_rows(conn, customer_id: int, period: str) -> bool:
+    from .v0212_business_display_routes import _customer_active_v143
+    return (_customer_active_v143(conn, customer_id)
+            and next(_payment_services_for_period(conn, customer_id, period), None) is not None)
+
+
+def _payment_snapshot_base_v0212(conn, customer_id: int, period: str | None = None):
+    period = period or current_period()
+    items = []
+    required = pending = changed = zero = 0
+    total = 0.0
+    due_count = 0
+    for service in _payment_services_for_period(conn, customer_id, period):
         due_count += 1
         pe, rule = ensure_payment_entry(conn, service, period)
         amount = float(pe['amount'] or 0)
