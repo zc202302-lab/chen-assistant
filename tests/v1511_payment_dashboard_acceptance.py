@@ -15,13 +15,20 @@ from app.v031_payment_workflow_routes import ensure_v031
 def seed():
     init_db(); now=now_iso(); period=current_period()
     stages=[('甲公司-未通知',0,0,'','',''),('乙公司-已通知',1,0,now,'',''),('丙公司-待缴费',1,0,now,now,''),('丁公司-已完成',1,1,now,now,now)]
+    stages.extend([('停用业务测试',0,0,'','',''),('延期业务测试',0,0,'','','')])
     ids={}
     with db() as conn:
         ensure_v031(conn)
+        from app.v0212_routes import _ensure_runtime
+        _ensure_runtime(conn)
         for idx,(name,notified,completed,notified_at,initiated_at,paid_at) in enumerate(stages,1):
             cid=int(conn.execute('''INSERT INTO customers(name,group_code,payment_enabled,payment_period,notified,completed,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)''',(name,f'V1511-{idx}',0,period,notified,completed,now,now)).lastrowid)
             ids[name]=cid
             conn.execute('''INSERT INTO services(customer_id,service_type,number,account,monthly_fee,payment_cycle,payment_interval_months,active_from_period,source_row,sort_order) VALUES(?,?,?,?,?,?,?,?,?,?)''',(cid,'成员',f'1380000010{idx}',f'ACCT{idx}',100+idx,'月',1,period,idx,idx*10))
+            if idx in (5, 6):
+                conn.execute("""INSERT INTO service_runtime_v0212(service_id,status,deferred_until_period)
+                    SELECT id,?,? FROM services WHERE customer_id=?""",
+                    ('inactive' if idx == 5 else 'active', '9999-12' if idx == 6 else '', cid))
             if notified_at or initiated_at or paid_at:
                 conn.execute('''INSERT INTO customer_payment_runs(customer_id,period,notified_at,initiated_at,paid_at,created_at,updated_at) VALUES(?,?,?,?,?,?,?)''',(cid,period,notified_at,initiated_at,paid_at,now,now))
     token,_,_=create_session(); return ids,token
@@ -56,6 +63,8 @@ def main():
             expect(page.locator('[data-home-tab="payment"] b')).to_have_text('3')
             expect(page.get_by_text('3 个客户待处理',exact=True)).to_be_visible()
             assert cols.nth(2).locator('a').get_attribute('href')==f"/customers/{ids['丙公司-待缴费']}"
+            for name in ('停用业务测试', '延期业务测试'):
+                expect(payment_panel.get_by_text(name,exact=True)).to_have_count(0)
             browser.close()
         print('v1.5.11 three-stage payment dashboard browser acceptance passed')
     finally:

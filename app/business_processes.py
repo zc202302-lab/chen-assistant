@@ -1,8 +1,8 @@
 """Private, reusable business instructions and their ordered illustrated steps."""
-from io import BytesIO
+
 
 from fastapi import HTTPException
-from PIL import Image, ImageOps, UnidentifiedImageError
+from .component_runtime import render
 
 from .db import connection_scope, execute_schema, now_iso
 
@@ -78,15 +78,4 @@ def claim_revision(conn, process_id, revision):
 def sanitize_image(content):
     if len(content) > MAX_IMAGE_BYTES:
         raise HTTPException(413, '每张图片最多8MB')
-    try:
-        with Image.open(BytesIO(content), formats=('PNG', 'JPEG', 'WEBP')) as image:
-            if image.width * image.height > 16_000_000 or getattr(image, 'n_frames', 1) != 1:
-                raise HTTPException(400, '请使用不超过1600万像素的静态图片')
-            image.load()
-            clean = ImageOps.exif_transpose(image)
-            clean = clean.convert('RGBA' if 'A' in clean.getbands() or 'transparency' in clean.info else 'RGB')
-            output = BytesIO()
-            clean.save(output, format='WEBP', quality=92, method=4)
-            return output.getvalue()
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
-        raise HTTPException(400, '图片无法读取，请上传有效的PNG、JPEG或WebP图片')
+    return render('images', content)
