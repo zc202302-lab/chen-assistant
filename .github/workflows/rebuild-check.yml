@@ -61,7 +61,16 @@ jobs:
 
       - name: Install full validation dependencies
         if: steps.scope.outputs.mode == 'full'
-        run: pip install -r requirements.txt playwright pip-audit bandit
+        run: |
+          pip install -r requirements.txt playwright pip-audit bandit
+          pip install -r app/components/images/requirements.txt -r app/components/recipes/requirements.txt
+          pip-audit -r requirements.txt
+          for module in images recipes; do
+            pip-audit -r app/components/$module/requirements.txt
+            python -I app/components/$module/worker.py --check
+          done
+          PYTHONPATH=. python tests/test_payment_board_rows.py
+          bash -n scripts/release_components.sh
 
       - name: Install Chromium
         run: |

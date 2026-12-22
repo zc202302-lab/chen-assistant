@@ -1,17 +1,18 @@
 """Real authenticated process CRUD, ordered steps, private images and conflict rollback."""
-from io import BytesIO
-from PIL import Image
+from base64 import b64decode
+import pyvips
 from v162_number_inbox_contract import TestClient, app, create_session, db, init_db
 from app.business_processes import ensure_business_process_schema
 from app.schema import SCHEMA_STAGES
 
 
 def image_bytes():
-    out = BytesIO()
-    metadata = Image.Exif()
-    metadata[270] = 'private metadata must not survive upload'
-    Image.new('RGB', (80, 50), '#497baf').save(out, 'PNG', exif=metadata)
-    return out.getvalue()
+    # Original 80x50 PNG fixture with a private EXIF description.
+    return b64decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAFAAAAAyCAIAAABET8urAAAARGVYSWZNTQAqAAAACAABAQ4AAgAAACkAAAAaAAAA'
+        'AHByaXZhdGUgbWV0YWRhdGEgbXVzdCBub3Qgc3Vydml2ZSB1cGxvYWQAAJqk0QIAAABYSURBVHic7c8BDcAgAMAwwB2a'
+        'EIXFu/iTvVWwzX3u+JP1dcDbDNcZrjNcZ7jOcJ3hOsN1husM1xmuM1xnuM5wneE6w3WG6wzXGa4zXGe4znCd4TrDdYbrHpjjAdcBuIwXAAAAAElFTkSuQmCC'
+    )
 
 
 def main():
@@ -60,8 +61,11 @@ def main():
     image = client.get(f'/work/processes/images/{photo_id}')
     assert image.status_code == 200 and image.headers['content-type'] == 'image/webp'
     assert 'no-store' in image.headers['cache-control'] and image.headers['x-content-type-options'] == 'nosniff'
-    decoded = Image.open(BytesIO(image.content))
-    assert decoded.size == (80, 50) and not decoded.getexif()
+    decoded = pyvips.Image.webpload_buffer(image.content)
+    assert (decoded.width, decoded.height) == (80, 50) and not decoded.get_typeof('exif-data')
+    assert b'EXIF' not in image.content and b'private metadata' not in image.content
+    assert b'private metadata' in image_bytes()
+    assert decoded.write_to_memory()
     assert client.get('/work/processes?q=操作说明').text.find('集团成员办理') >= 0
     assert '/work/processes' in client.get('/work').text
     assert post('/steps/new', title='等待审核', description='审核材料').status_code == 303

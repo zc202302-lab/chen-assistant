@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-APP_DIR="/opt/chen-assistant"; SERVICE="chen-assistant"; APP_HTTP="http://172.19.0.1:8010"; HEALTH_URL="$APP_HTTP/health"; BACKUP_DIR="$APP_DIR/backups"; EXPECTED_VERSION="1.8.20"
+APP_DIR="/opt/chen-assistant"; SERVICE="chen-assistant"; APP_HTTP="http://172.19.0.1:8010"; HEALTH_URL="$APP_HTTP/health"; BACKUP_DIR="$APP_DIR/backups"; EXPECTED_VERSION="1.8.21"
 cd "$APP_DIR"
 echo "===== 晨的助手 v${EXPECTED_VERSION} 一键更新 ====="
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then echo "✗ 检测到服务器受 Git 管理文件有本地修改，已停止更新。"; git status --short; exit 1; fi
@@ -48,6 +48,12 @@ if [[ -f /usr/local/sbin/chen-assistant-auto-deploy ]] && ! grep -q '^QUALITY_CH
     exit 0
   fi
 fi
+if grep -q '^app/components/' "$CHANGED_FILE_LIST" && ! grep -Evq '^(app/components/(payments|customers|images|recipes)/|tests/|docs/)' "$CHANGED_FILE_LIST"; then
+  bash scripts/release_components.sh
+  curl -fsS "$HEALTH_URL" >/dev/null
+  echo "Independent component deployment verified"
+  exit 0
+fi
 SERVICE_USER="$(systemctl show "$SERVICE" -p User --value)"; [[ -n "$SERVICE_USER" ]] || SERVICE_USER="root"
 SERVICE_GROUP="$(systemctl show "$SERVICE" -p Group --value)"; [[ -n "$SERVICE_GROUP" ]] || SERVICE_GROUP="$SERVICE_USER"
 mkdir -p "$BACKUP_DIR"; TS="$(date +%Y%m%d-%H%M%S)"; BACKUP_FILE="$BACKUP_DIR/app.db.$TS"
@@ -66,6 +72,7 @@ if grep -qx 'requirements.txt' "$CHANGED_FILE_LIST"; then
 else
   echo "✓ Python 依赖未变化，跳过 pip install"
 fi
+bash scripts/release_components.sh
 .venv/bin/python -m compileall -q app storage_node
 if command -v node >/dev/null 2>&1; then
   find app/static -maxdepth 1 -type f -name '*.js' -print0 | sort -z | while IFS= read -r -d '' ASSET; do
@@ -116,6 +123,10 @@ find app/static -maxdepth 1 -type f \( -name '*.js' -o -name '*.css' \) -print0 
   rm -f "$TMP"
 done
 echo "✓ 全部 JS/CSS 静态资源一致"
+if .venv/bin/python -m pip show Pillow >/dev/null 2>&1; then
+  .venv/bin/python -m pip uninstall -y reportlab Pillow
+  .venv/bin/python -m pip check
+fi
 FOXMAIL_CHANGED=0
 for ASSET in chen_foxmail_bootstrap.ps1 chen_foxmail_helper_v09.ps1; do
   if grep -qx "app/static/$ASSET" "$CHANGED_FILE_LIST"; then
