@@ -44,7 +44,7 @@ def render(name, data):
         raise HTTPException(503, '处理任务较多，请稍后重试')
     try:
         folder = component_dir(name)
-        python = folder / 'env/bin/python' if folder.parent != ROOT / 'app/components' else Path(sys.executable)
+        python = Path(sys.executable) if folder.parent == ROOT / 'app/components' else folder / 'env/bin/python'
         proc = subprocess.run(
             [str(python), '-I', '-B', str(folder / 'worker.py')],
             input=data, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,

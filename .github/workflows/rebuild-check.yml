@@ -66,11 +66,14 @@ jobs:
           pip install -r app/components/images/requirements.txt -r app/components/recipes/requirements.txt
           pip-audit -r requirements.txt
           for module in images recipes; do
-            pip-audit -r app/components/$module/requirements.txt
+            bash scripts/audit_component.sh "$module"
             python -I app/components/$module/worker.py --check
           done
           PYTHONPATH=. python tests/test_payment_board_rows.py
           bash -n scripts/release_components.sh
+          bash scripts/test_component_release.sh
+          python tests/recipe_creation_contract.py
+          python tests/business_process_contract.py
 
       - name: Install Chromium
         run: |
