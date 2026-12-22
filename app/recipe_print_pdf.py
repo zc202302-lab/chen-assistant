@@ -1,75 +1,59 @@
-"""In-memory, authenticated recipe exports for mobile system share/print menus."""
-from io import BytesIO
+"""Authenticated PDF exports using the ten-column recipe print layout."""
+import json
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import zlib
-from xml.sax.saxutils import escape
 
-from reportlab.lib import colors
-from reportlab.lib.enums import TA_CENTER, TA_LEFT
-from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.units import mm
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Table, TableStyle
+import typst
 
 
-pdfmetrics.registerFont(TTFont('ChenRecipeSans', BytesIO(zlib.decompress((Path(__file__).parent / 'fonts' / 'ChenRecipeSans.ttf.z').read_bytes())))) 
+# Only this static source is compiled. User strings enter as plain data.
+_TEMPLATE = r'''
+#let data = json(bytes(sys.inputs.at("recipe")))
+#set document(title: data.title, author: "晨的小助手")
+#set page(paper: "a4", margin: (x: 19.05mm, top: 25.4mm, bottom: 23mm))
+#set text(font: "ChenRecipeSans", size: 8.64pt, lang: "zh")
+#set par(leading: 2.46pt)
+#let cell(value, cols: 1, rows: 1, horizontal: center) = table.cell(
+  colspan: cols, rowspan: rows, align: horizontal + horizon, breakable: true,
+  if value != none { text(str(value)) }
+)
+#let grid = data.layout
+#let cells = (cell(grid.main_label),)
+#for value in grid.main_slots { cells.push(cell(value)) }
+#for group in grid.ingredient_groups {
+  cells.push(cell(group.name, rows: 2))
+  for item in group.items { cells.push(cell(item.name)) }
+  for item in group.items { cells.push(cell(item.amount)) }
+}
+#cells.push(cell("步骤"))
+#cells.push(cell("方法", cols: 9))
+#for step in grid.print_steps {
+  let method = step.method
+  if step.principle != "" {
+    if method != "" { method += "\n" }
+    method += "原理：" + step.principle
+  }
+  cells.push(cell(step.title, horizontal: left))
+  cells.push(cell(method, cols: 9, horizontal: left))
+}
+#let header = 1 + grid.ingredient_groups.len() * 2
+#table(
+  columns: (17.19mm,) * 10 + (0pt,), stroke: 0.75pt, inset: 0.8mm,
+  rows: (auto,) * (header + 1 + grid.print_steps.len()),
+  ..range(header + 1 + grid.print_steps.len()).map(y =>
+    table.cell(x: 10, y: y, stroke: none, inset: 0pt,
+      box(height: if y < header { 8.89mm } else if y == header { 11.68mm } else { 37.59mm }))
+  ),
+  ..cells,
+)
+'''.encode()
 
 
 def recipe_pdf(name, layout):
-    """Use the same ten-column payload as the HTML print page, without a browser."""
-    stream = BytesIO()
-    style = ParagraphStyle('recipe', fontName='ChenRecipeSans', fontSize=8.64,
-                           leading=11.1, wordWrap='CJK', alignment=TA_CENTER)
-    left = ParagraphStyle('method', parent=style, alignment=TA_LEFT)
-
-    def text(value, method=False):
-        return Paragraph(escape(str(value or '')).replace('\n', '<br/>'), left if method else style)
-
-    rows = [[text(layout['main_label'])] + [text(v) for v in layout['main_slots']]]
-    heights = [8.89 * mm]
-    spans = []
-    for group in layout['ingredient_groups']:
-        row = len(rows)
-        rows.append([text(group['name'])] + [text(v['name']) for v in group['items']])
-        rows.append([''] + [text(v['amount']) for v in group['items']])
-        spans.append(('SPAN', (0, row), (0, row + 1)))
-        heights.extend([8.89 * mm, 8.89 * mm])
-    header = len(rows)
-    rows.append([text('步骤'), text('方法')] + [''] * 8)
-    spans.append(('SPAN', (1, header), (9, header)))
-    heights.append(11.68 * mm)
-    for step in layout['print_steps']:
-        method = step['method']
-        if step['principle']:
-            method += ('\n' if method else '') + '原理：' + step['principle']
-        row = len(rows)
-        rows.append([text(step['title'], True), text(method, True)] + [''] * 8)
-        spans.append(('SPAN', (1, row), (9, row)))
-        heights.append(37.59 * mm)
-
-    # Expand dense rows rather than silently cropping content. Extra pages are
-    # preferable to losing a user's recipe; ordinary template recipes stay A4.
-    for ri, row in enumerate(rows):
-        for ci, cell in enumerate(row):
-            if isinstance(cell, Paragraph):
-                width = (9 if ri >= header and ci == 1 else 1) * 17.19 * mm
-                _, height = cell.wrap(width - 1.6 * mm, 100000)
-                heights[ri] = max(heights[ri], height + 1.6 * mm)
-    table = Table(rows, colWidths=[17.19 * mm] * 10, rowHeights=heights,
-                  splitByRow=1, splitInRow=1)
-    table.setStyle(TableStyle([
-        ('GRID', (0, 0), (-1, -1), .75, colors.black),
-        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
-        ('LEFTPADDING', (0, 0), (-1, -1), .8 * mm),
-        ('RIGHTPADDING', (0, 0), (-1, -1), .8 * mm),
-        ('TOPPADDING', (0, 0), (-1, -1), .8 * mm),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), .8 * mm),
-    ] + spans))
-    doc = SimpleDocTemplate(stream, pagesize=A4, title=str(name),
-                            author='晨的小助手', leftMargin=19.05 * mm,
-                            rightMargin=19.05 * mm, topMargin=25.4 * mm,
-                            bottomMargin=23 * mm)
-    doc.build([table])
-    return stream.getvalue()
+    payload = json.dumps({'title': str(name), 'layout': layout}, ensure_ascii=False)
+    with TemporaryDirectory(prefix='recipe-font-') as directory:
+        source = Path(__file__).parent / 'fonts' / 'ChenRecipeSans.ttf.z'
+        (Path(directory) / 'ChenRecipeSans.ttf').write_bytes(zlib.decompress(source.read_bytes()))
+        return typst.compile(_TEMPLATE, root=directory, font_paths=[directory],
+                             ignore_system_fonts=True, sys_inputs={'recipe': payload})

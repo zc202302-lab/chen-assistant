@@ -1,8 +1,7 @@
 """Private, reusable business instructions and their ordered illustrated steps."""
-from io import BytesIO
+import pyvips
 
 from fastapi import HTTPException
-from PIL import Image, ImageOps, UnidentifiedImageError
 
 from .db import connection_scope, execute_schema, now_iso
 
@@ -79,14 +78,29 @@ def sanitize_image(content):
     if len(content) > MAX_IMAGE_BYTES:
         raise HTTPException(413, '每张图片最多8MB')
     try:
-        with Image.open(BytesIO(content), formats=('PNG', 'JPEG', 'WEBP')) as image:
-            if image.width * image.height > 16_000_000 or getattr(image, 'n_frames', 1) != 1:
-                raise HTTPException(400, '请使用不超过1600万像素的静态图片')
-            image.load()
-            clean = ImageOps.exif_transpose(image)
-            clean = clean.convert('RGBA' if 'A' in clean.getbands() or 'transparency' in clean.info else 'RGB')
-            output = BytesIO()
-            clean.save(output, format='WEBP', quality=92, method=4)
-            return output.getvalue()
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+        # Use only explicit codecs. Do not enable other libvips format loaders.
+        if content.startswith(b'\x89PNG\r\n\x1a\n'):
+            # Reject animated PNG even if the PNG decoder sees only frame one.
+            offset = 8
+            while offset + 12 <= len(content):
+                chunk = content[offset+4:offset+8]
+                if chunk == b'acTL':
+                    raise HTTPException(400, '请使用静态图片')
+                if chunk == b'IDAT':
+                    break
+                offset += 12 + int.from_bytes(content[offset:offset+4], 'big')
+            loader = pyvips.Image.pngload_buffer
+        elif content.startswith(b'\xff\xd8\xff'):
+            loader = pyvips.Image.jpegload_buffer
+        elif content.startswith(b'RIFF') and content[8:12] == b'WEBP':
+            loader = pyvips.Image.webpload_buffer
+        else:
+            raise ValueError('unsupported image')
+        image = loader(content, access='sequential', fail_on='error')
+        if image.width * image.height > 16_000_000 or (
+                image.get_typeof('n-pages') and image.get('n-pages') != 1):
+            raise HTTPException(400, '请使用不超过1600万像素的静态图片')
+        clean = image.autorot().colourspace('srgb')
+        return clean.webpsave_buffer(Q=92, effort=4, keep='none')
+    except (pyvips.Error, ValueError, OSError):
         raise HTTPException(400, '图片无法读取，请上传有效的PNG、JPEG或WebP图片')

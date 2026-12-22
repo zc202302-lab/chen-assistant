@@ -8,5 +8,6 @@ xlsxwriter==3.2.9
 httpx==0.28.1
 xlrd==2.0.2
 pywebpush==2.5.0
-Pillow==13.0.0
-reportlab==5.1.0
+pyvips==3.2.0
+pyvips-binary==8.18.8
+typst==0.15.2
