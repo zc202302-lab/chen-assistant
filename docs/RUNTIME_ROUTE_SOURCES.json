@@ -1,5 +1,37 @@
 [
   {
+    "path": "/notes",
+    "methods": [
+      "GET"
+    ],
+    "source": "notes.py",
+    "qualname": "notes_list"
+  },
+  {
+    "path": "/notes/new",
+    "methods": [
+      "GET"
+    ],
+    "source": "notes.py",
+    "qualname": "notes_new"
+  },
+  {
+    "path": "/notes/{note_id}",
+    "methods": [
+      "GET"
+    ],
+    "source": "notes.py",
+    "qualname": "notes_read"
+  },
+  {
+    "path": "/notes/save",
+    "methods": [
+      "POST"
+    ],
+    "source": "notes.py",
+    "qualname": "notes_save"
+  },
+  {
     "path": "/customers/order",
     "methods": [
       "POST"

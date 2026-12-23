@@ -1,0 +1,22 @@
+.notebook { max-width: 810px; margin: 12px auto; padding: clamp(16px,4vw,42px); background:white; color:#203447; border-radius:16px; overflow-wrap:anywhere }
+.notebook .nb-bar,.notebook .nb-row { display:flex; align-items:center; gap:16px; margin-bottom:20px; flex-wrap:wrap }
+.notebook .nb-bar > :first-child { margin:0 auto 0 0 }
+.notebook a { color:#12665f; text-decoration:none }
+.notebook .nb-row { padding:22px 0; border-bottom:1px solid #e3e9ed; justify-content:space-between; margin:0 }
+.notebook time { font-size:13px; color:#607180 }
+.notebook label { display:block; margin:20px 0 }
+.notebook input:not([type=hidden]),.notebook textarea { display:block; padding:12px; width:100%; border:1px solid #cad5dd; border-radius:9px; font:inherit; box-sizing:border-box }
+.notebook input[type=search] { flex:1; min-width:110px }
+.notebook textarea { min-height:52vh; line-height:1.8 }
+.notebook button,.notebook .nb-cta { padding:10px 16px; width:auto; background:#edf4f5; color:#185859; border:0; border-radius:9px; cursor:pointer }
+.notebook .nb-cta { color:white; background:#137067 }
+.notebook h1 { font-size:clamp(22px,4vw,30px); line-height:1.45 }
+.notebook h2 { margin-top:2em; color:#11655f; font-size:21px }
+.notebook article p { font-size:17px; line-height:1.95; white-space:pre-wrap; margin:.65em 0 }
+.notebook a:hover { text-decoration:underline }
+
+.notebook .nb-table { overflow-x:auto; margin:18px 0 }
+.notebook table { width:100%; border-collapse:collapse; font-size:15px }
+.notebook th,.notebook td { padding:12px; white-space:normal; min-width:7em; text-align:left; line-height:1.65; border-bottom:1px solid #dbe6e4 }
+.notebook th { background:#e7f3f0; color:#124940 }
+.notebook h3 { margin:1.8em 0 .5em; font-size:19px }

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}笔记 · 晨的助手{% endblock %}
+{% block content %}
+<section class="notebook">
+{% if mode == 'list' %}
+  <div class="nb-bar">
+    <h1>{{ '已归档' if archived else '笔记' }}</h1>
+    <a href="{{ '/notes' if archived else '/notes?archived=1' }}">{{ '全部笔记' if archived else '已归档' }}</a>
+    <a class="nb-cta" href="/notes/new">新建笔记</a>
+  </div>
+  <form method="get" action="/notes" class="nb-bar">
+    {% if archived %}<input type="hidden" name="archived" value="1">{% endif %}
+    <input type="search" name="q" value="{{ q }}" placeholder="搜索笔记标题" aria-label="搜索笔记标题">
+    <button>搜索</button>
+  </form>
+  {% for item in notes %}
+  <a class="nb-row" href="/notes/{{ item.id }}">
+    <strong>{{ item.title }}</strong><time>{{ item.updated[:10] }}</time>
+  </a>
+  {% else %}
+  <p>{{ '没有匹配的标题' if q else ('暂无归档笔记' if archived else '新建笔记，保存值得重读的回答或文章。') }}</p>
+  {% endfor %}
+{% else %}
+  <form action="/notes/save" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if note %}
+    <input type="hidden" name="note_id" value="{{ note.id }}">
+    <input type="hidden" name="revision" value="{{ note.revision }}">
+    {% endif %}
+    {% if mode == 'edit' %}
+    <div class="nb-bar">
+      <h1>{{ '编辑笔记' if note else '新建笔记' }}</h1>
+      <a href="/notes{% if note %}/{{ note.id }}{% endif %}">取消</a>
+      <button class="nb-cta">保存</button>
+    </div>
+    <label>标题<input name="title" maxlength="200" required value="{{ note.title if note else '' }}"></label>
+    <label>正文<textarea required name="body" maxlength="500000" placeholder="粘贴回答或文章，用 ## 加空格标记小标题">{{ note.body if note else '' }}</textarea></label>
+    {% else %}
+    <div class="nb-bar">
+      <a href="/notes{% if note.archived %}?archived=1{% endif %}">返回列表</a>
+      {% if not note.archived %}<a href="/notes/{{ note.id }}?edit=1">编辑</a>{% endif %}
+      <button name="action" value="{{ 'restore' if note.archived else 'archive' }}">{{ '恢复' if note.archived else '归档' }}</button>
+    </div>
+    <article>
+      <h1>{{ note.title }}</h1>
+      {% for line in blocks %}
+        {% if line is not string %}
+          <div class="nb-table"><table>
+          {% for row in line %}
+            <tr>{% if loop.first %}{% for cell in row %}<th scope="col">{{ cell }}</th>{% endfor %}
+            {% else %}{% for cell in row %}<td>{{ cell }}</td>{% endfor %}{% endif %}</tr>
+          {% endfor %}
+          </table></div>
+        {% elif line.startswith('## ') %}<h2>{{ line[3:] }}</h2>
+        {% elif line.startswith('### ') %}<h3>{{ line[4:] }}</h3>
+        {% elif line.startswith('https://') and ' ' not in line %}<p><a href="{{ line }}" rel="noreferrer" target="_blank">{{ line }}</a></p>
+        {% else %}<p>{{ line }}</p>{% endif %}
+      {% endfor %}
+    </article>
+    {% endif %}
+  </form>
+{% endif %}
+</section>
+{% endblock %}
