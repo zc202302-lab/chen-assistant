@@ -36,11 +36,13 @@ from .number_collection_api import router as number_collection_router
 from .business_process_routes import router as business_process_router
 from .account_routes import router as account_router
 
+from .quick_notes import router as quick_notes_router
 from .work_todos import router as work_todos_router
 from .customer_order import router as customer_order_router
 
 ROUTER_REGISTRATION = (
     ('_customer_order_routes', customer_order_router),
+    ('_quick_notes_routes', quick_notes_router),
     ('_work_todos_routes', work_todos_router),
     ('_account_routes', account_router),
     ('_business_process_routes', business_process_router),
@@ -74,6 +76,7 @@ ROUTER_REGISTRATION = (
 )
 ROUTER_PRIORITY = (
     '_customer_order_routes',
+    '_quick_notes_routes',
     '_work_todos_routes',
     '_account_routes',
     '_business_process_routes',
