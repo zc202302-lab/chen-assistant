@@ -72,6 +72,7 @@ class WinAssistantsApp:
             for item in MODULES
         }
         self.startup_var = tk.BooleanVar(value=is_startup_enabled())
+        self.tray_work_time_var = tk.BooleanVar(value=self.config.tray_work_time)
         self._configure_window()
         self._build_ui()
         tray_ready = self._start_tray()
@@ -257,6 +258,8 @@ class WinAssistantsApp:
         ttk.Label(self.settings_content, text="启动与更新", style="Module.TLabel").pack(anchor="w", pady=(0, 10))
         ttk.Checkbutton(self.settings_content, text="登录 Windows 后在托盘启动", variable=self.startup_var,
                         command=self._toggle_startup, style="Footer.TCheckbutton").pack(anchor="w")
+        ttk.Checkbutton(self.settings_content, text="托盘图标显示已工作分钟", variable=self.tray_work_time_var,
+                        command=self._toggle_tray_work_time, style="Footer.TCheckbutton").pack(anchor="w", pady=(6, 0))
         buttons = ttk.Frame(self.settings_content, style="Card.TFrame")
         buttons.pack(fill="x", pady=(14, 0))
         ttk.Button(buttons, text="接管旧工具启动项", command=self._take_over).pack(side="left")
@@ -473,6 +476,12 @@ class WinAssistantsApp:
     def _tray_image(label: str):
         from PIL import Image, ImageDraw, ImageFont
 
+        if label == "W":
+            image = Image.new("RGBA", (64, 64), GREEN)
+            draw = ImageDraw.Draw(image)
+            draw.rounded_rectangle((7, 7, 57, 57), radius=13, fill=GREEN, outline="white", width=4)
+            draw.text((18, 14), "W", fill="white")
+            return image
         image = Image.new("RGBA", (64, 64))
         draw = ImageDraw.Draw(image)
         draw.rounded_rectangle((1, 1, 62, 62), radius=12, fill="#123C35")
@@ -489,10 +498,13 @@ class WinAssistantsApp:
 
     def _refresh_tray_work_time(self, status: dict[str, object] | None) -> None:
         icon = getattr(self, "tray_icon", None)
+        enabled = self.config.tray_work_time
         if icon is not None:
             try:
-                title = sedentary_tray_text(status)
-                label = self._tray_label(status)
+                if not enabled and getattr(self, "_tray_icon_label", None) == "W":
+                    return
+                title = sedentary_tray_text(status) if enabled else "win-assistants"
+                label = self._tray_label(status) if enabled else "W"
                 if getattr(self, "_tray_icon_label", None) != label:
                     icon.icon = self._tray_image(label)
                     self._tray_icon_label = label
@@ -1054,6 +1066,18 @@ class WinAssistantsApp:
             return
         self.root.after(0, self._exit_for_update)
 
+    def _toggle_tray_work_time(self) -> None:
+        previous = self.config.tray_work_time
+        self.config.tray_work_time = bool(self.tray_work_time_var.get())
+        try:
+            self.config.save()
+        except OSError as exc:
+            self.config.tray_work_time = previous
+            self.tray_work_time_var.set(previous)
+            messagebox.showerror("保存设置失败", str(exc))
+            return
+        self._refresh_tray_work_time(read_sedentary_status() if self.config.tray_work_time else None)
+
     def _toggle_startup(self) -> None:
         try:
             set_startup(bool(self.startup_var.get()))
@@ -1081,8 +1105,9 @@ class WinAssistantsApp:
     def _start_tray(self) -> bool:
         try:
             import pystray
-            status = read_sedentary_status()
-            self._tray_icon_label = self._tray_label(status)
+            enabled = self.config.tray_work_time
+            status = read_sedentary_status() if enabled else None
+            self._tray_icon_label = self._tray_label(status) if enabled else "W"
             image = self._tray_image(self._tray_icon_label)
             menu = pystray.Menu(
                 pystray.MenuItem("打开 win-assistants", lambda *_args: self.ui_actions.put("show"), default=True),

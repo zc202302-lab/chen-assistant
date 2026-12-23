@@ -83,6 +83,7 @@ class TrayWorkTimeTests(unittest.TestCase):
             def title(self,value): self.value=value; self.writes.append(value)
         app=WinAssistantsApp.__new__(WinAssistantsApp)
         app.root,app.manager,app.todo_panel=Mock(),Mock(),Mock()
+        app.config=SimpleNamespace(tray_work_time=True)
         app.tray_icon=Tray()
         app._tray_image=Mock(side_effect=lambda label: label)
         app.status_vars={"sedentary":Mock()}
@@ -96,6 +97,16 @@ class TrayWorkTimeTests(unittest.TestCase):
         self.assertEqual(app.tray_icon.writes,["已工作2分钟","已工作3分钟","已工作100分钟","已工作101分钟","win-assistants"])
         self.assertEqual([call.args[0] for call in app._tray_image.call_args_list], ["2","3","99+","0"])
         self.assertEqual(app.root.after.call_args.args[0],1500)
+        app.config.tray_work_time = False
+        app._refresh_tray_work_time({"work_seconds": 6000})
+        app._refresh_tray_work_time({"work_seconds": 6060})
+        self.assertEqual(app.tray_icon.icon, "W")
+        self.assertEqual(app.tray_icon.title, "win-assistants")
+        self.assertEqual([call.args[0] for call in app._tray_image.call_args_list], ["2","3","99+","0","W"])
+        app.config.tray_work_time = True
+        app._refresh_tray_work_time({"work_seconds": 6000})
+        self.assertEqual(app.tray_icon.icon, "99+")
+
 
 
 if __name__ == "__main__":
