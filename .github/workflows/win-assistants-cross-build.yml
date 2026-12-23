@@ -190,7 +190,7 @@ jobs:
               "exe_url": f"https://assistant.ziboxiaozhushou.cn/static/win-assistants/win-assistants.exe?version={version}&sha={sha256}",
               "sha256": sha256,
               "size": int(size),
-              "notes": f"v{version}：托盘图标默认显示本轮已工作分钟，超出99分钟显示99+，悬停查看准确时长。",
+              "notes": f"v{version}：修复离座时静止背景被误判为回座、休息计时中断的问题。",
           }
           Path(target).write_text(
               json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
