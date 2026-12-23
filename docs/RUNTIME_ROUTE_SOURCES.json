@@ -8,6 +8,30 @@
     "qualname": "save_customer_order"
   },
   {
+    "path": "/api/quick-notes",
+    "methods": [
+      "POST"
+    ],
+    "source": "quick_notes.py",
+    "qualname": "quick_sync"
+  },
+  {
+    "path": "/quick-notes",
+    "methods": [
+      "GET"
+    ],
+    "source": "quick_notes.py",
+    "qualname": "quick_list"
+  },
+  {
+    "path": "/quick-notes/{note_id}/delete",
+    "methods": [
+      "POST"
+    ],
+    "source": "quick_notes.py",
+    "qualname": "quick_delete"
+  },
+  {
     "path": "/work/todos",
     "methods": [
       "GET"

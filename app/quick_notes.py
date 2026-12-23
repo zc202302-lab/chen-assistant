@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
 from . import config
 from .db import db
-from .work_todos import authorize, desktop_token_authenticated, templates, _csrf
+from .work_todos import desktop_token_authenticated, templates, _csrf
 
 router = APIRouter()
 slots = BoundedSemaphore(3)
@@ -38,7 +38,12 @@ def call(action, data):
 @desktop_token_authenticated
 async def quick_sync(request: Request):
     with db() as conn:
-        authorize(conn, request)
+        row = conn.execute("SELECT value FROM app_meta WHERE key=?", ('number_inbox_desktop_token_v1',)).fetchone()
+        if not row or not row['value']:
+            raise HTTPException(401)
+        expected = hmac.digest(row['value'].encode(), b'quick-note-upload-v1', 'sha256').hex()
+        if not hmac.compare_digest(request.headers.get('authorization','').encode(), ('Bearer '+expected).encode()):
+            raise HTTPException(401)
     body = bytearray()
     async for part in request.stream():
         body.extend(part)
