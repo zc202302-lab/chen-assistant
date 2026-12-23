@@ -202,6 +202,35 @@ class PresenceDebouncer:
         return self.state
 
 
+class EmptySeatGuard:
+    """Remember only low-resolution, in-memory signatures of confirmed empty ROIs.
+
+    A body cascade can fire indefinitely on the same chair. Require a change
+    relative to the empty scene, not movement between consecutive frames:
+    a person who returns and then sits still must remain detectable.
+    """
+
+    def __init__(self) -> None:
+        self.empty = {}
+
+    @staticmethod
+    def signature(cv2, sample):
+        small = cv2.resize(sample, (64, 48), interpolation=cv2.INTER_AREA)
+        return cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+
+    def accepts(self, index, label, current):
+        if not label:
+            return False
+        if label in ("正脸", "侧脸") or index not in self.empty:
+            return True
+        import numpy as np
+
+        delta = current.astype(np.int16) - self.empty[index]
+        # Discount global auto-exposure and small compression fluctuations.
+        contrast = np.abs(delta - np.median(delta))
+        return np.count_nonzero(contrast >= 22) >= current.size * 0.06
+
+
 class PresenceDetector:
     """Detect whether a human appears inside one or more configured regions."""
 
@@ -355,6 +384,8 @@ class PresenceDetector:
             return
 
         pending_frame = None
+        guard = EmptySeatGuard()
+        last_rejection = None
 
         while not self._stop.is_set():
             self.callback(CameraStatus(False, False, "正在连接网络摄像头…"))
@@ -397,14 +428,28 @@ class PresenceDetector:
                     last_analysis = now
 
                     labels: list[str] = []
+                    signatures = {}
+                    rejected = []
                     for index, roi in enumerate(self.rois, start=1):
                         sample = crop_normalized(frame, roi)
                         label = self._detect_in_region(cv2, sample, cascades, hog)
-                        if label:
+                        if sample is None or not sample.size:
+                            continue
+                        signature = guard.signature(cv2, sample)
+                        signatures[index] = signature
+                        if guard.accepts(index, label, signature):
                             labels.append(f"区域{index}:{label}")
+                        elif label:
+                            rejected.append(f"区域{index}:{label}")
 
                     raw_present = bool(labels)
+                    previous = debouncer.state
                     present = debouncer.update(raw_present, now)
+                    if previous and not present and not labels and not rejected:
+                        guard.empty = signatures
+                    if rejected and not labels and (last_rejection is None or now - last_rejection >= 60):
+                        _write_detector_error("忽略与空座背景一致的检测 | " + ", ".join(rejected))
+                        last_rejection = now
 
                     if present != self._last_reported_present:
                         _write_detector_error(
@@ -422,7 +467,7 @@ class PresenceDetector:
                     elif present:
                         detail = f"暂未检测到人体，等待 {self.absence_grace:.0f} 秒无人确认"
                     else:
-                        detail = "指定区域持续未检测到人体"
+                        detail = "已排除静止背景，继续离座计时" if rejected else "指定区域持续未检测到人体"
 
                     self.callback(CameraStatus(True, present, f"人体检测正常 · {detail}"))
                     del frame
