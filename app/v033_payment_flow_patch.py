@@ -203,9 +203,17 @@ def _current_payment_txt_content(conn, customer_id: int, period: str):
     return customer, body, stats
 
 
+def _initiated_txt_name(filename: str, total: float) -> str:
+    # Validated template names include the extension. Keep the amount and
+    # extension intact within the desktop bridge's 120-character limit.
+    suffix = format_fee(total) + filename[-4:]
+    return filename[:-4][:120 - len(suffix)] + suffix
+
+
 def _attachment_payload(conn, customer_id: int, period: str):
     customer, txt_content, stats = _current_payment_txt_content(conn, customer_id, period)
     template = _require_template(_get_customer_template(conn, customer_id))
+    template['attachment_filename'] = _initiated_txt_name(template['attachment_filename'], stats['total'])
     return customer, txt_content, stats, template
 
 

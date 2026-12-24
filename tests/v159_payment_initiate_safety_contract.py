@@ -21,6 +21,8 @@ from app.v031_payment_workflow_routes import (  # noqa: E402
     ensure_v031,
 )
 from app.v033_payment_flow_patch import (  # noqa: E402
+    _attachment_payload,
+    _initiated_txt_name,
     _current_payment_txt_content,
     _ensure_customer_payment_template,
     _get_customer_template,
@@ -39,6 +41,9 @@ def fake_item(service_id: int, number: str, amount: float, *, confirmed: bool = 
 
 
 def main():
+    assert _initiated_txt_name('示例电汇.txt', 1710.00) == '示例电汇1710.txt'
+    assert _initiated_txt_name('示例电汇.TXT', 10.50) == '示例电汇10.5.TXT'
+    assert _initiated_txt_name('名' * 116 + '.txt', 1710.25) == '名' * 109 + '1710.25.txt'
     init_db()
     now = now_iso()
     with db() as conn:
@@ -101,6 +106,12 @@ def main():
         core.payment_snapshot_v0212 = reviewed_snapshot
         with db() as conn:
             _, body, stats = _current_payment_txt_content(conn, cid, '2026-09')
+            for _ in range(2):
+                _, content, _, outgoing = _attachment_payload(conn, cid, '2026-09')
+                assert content == body
+                assert outgoing['attachment_filename'] == '正式缴费TXT861.txt'
+                assert outgoing['excel_attachment_filename'] == '正式缴费EXCEL.xlsx'
+                assert _get_customer_template(conn, cid)['attachment_filename'] == '正式缴费TXT.txt'
         assert stats['pending'] == 0
         expected = '\r\n'.join([
             '5330022649502|225',
