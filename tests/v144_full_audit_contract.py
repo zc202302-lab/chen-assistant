@@ -172,6 +172,13 @@ def audit_csrf_first_winners():
             uncovered.append((path, module, name, 'invalid public token-authenticated POST guard'))
             continue
         if getattr(endpoint, '__desktop_token_authenticated__', False):
+            if (path,module,name) == ('/api/quick-notes','app.quick_notes','quick_sync'):
+                assert "number_inbox_desktop_token_v1" in source
+                assert "b'quick-note-upload-v1'" in source
+                assert "('Bearer '+expected).encode()" in source
+                assert source.index('if not hmac.compare_digest(') < source.index('request.stream()') < source.index("run_in_threadpool(call,'save'")
+                audit_quick_notes()
+                continue
             if path.startswith('/api/number-inbox/') and 'if not _desktop_token_matches(conn, request):' in source:
                 continue
             if path.startswith('/api/work-todos') and module == 'app.work_todos':
@@ -186,6 +193,32 @@ def audit_csrf_first_winners():
         if not any(marker in source for marker in markers):
             uncovered.append((path, module, name, 'no CSRF marker/delegate'))
     assert not uncovered, 'winning POST routes without visible CSRF protection/delegation:\n' + '\n'.join(map(str, uncovered))
+
+
+def audit_quick_notes():
+    import hmac
+    from fastapi.testclient import TestClient
+    from app.quick_notes import call
+    client = TestClient(app, follow_redirects=False)
+    data = dict(uid='a'*32, text='测试 <demo>\n第二行')
+    path = '/api/quick-notes'
+    assert client.get('/quick-notes').status_code == 303
+    with db() as conn:
+        conn.execute("INSERT OR REPLACE INTO app_meta(key,value) VALUES (?,?)",
+                     ('number_inbox_desktop_token_v1','audit-key'))
+    assert client.post(path,json=data).status_code == 401
+    assert client.post(path,json=data,headers={'Authorization':'Bearer audit-key'}).status_code == 401
+    key = hmac.digest(b'audit-key', b'quick-note-upload-v1', 'sha256').hex()
+    def post():
+        result = client.post(path,json=data,headers={'Authorization':'Bearer '+key})
+        assert result.json() == dict(ok=True,uid=data['uid'])
+    post()
+    post()
+    items = call('list',dict(before=999))['items']
+    assert len(items)==1 and items[0][1]==data['text']
+    call('delete',dict(id=items[0][0]))
+    post()
+    assert not call('list',dict(before=999))['items']
 
 
 def main():

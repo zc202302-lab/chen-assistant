@@ -8,6 +8,30 @@
     "name": "save_customer_order"
   },
   {
+    "path": "/api/quick-notes",
+    "methods": [
+      "POST"
+    ],
+    "module": "app.quick_notes",
+    "name": "quick_sync"
+  },
+  {
+    "path": "/quick-notes",
+    "methods": [
+      "GET"
+    ],
+    "module": "app.quick_notes",
+    "name": "quick_list"
+  },
+  {
+    "path": "/quick-notes/{note_id}/delete",
+    "methods": [
+      "POST"
+    ],
+    "module": "app.quick_notes",
+    "name": "quick_delete"
+  },
+  {
     "path": "/work/todos",
     "methods": [
       "GET"
