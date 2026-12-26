@@ -59,10 +59,57 @@ async def quick_sync(request: Request):
     return JSONResponse(result,headers={'Cache-Control':'no-store'})
 
 
+MAX_ID = 2**63-1
+
+
+def render_notes(request, q='', tag='', page=1, before=MAX_ID):
+    filters = dict(q=q, tag=tag, page=page, before=before)
+    result = call('browse',filters)
+    if page > max(1,result['pages']):
+        filters['page'] = max(1,result['pages'])
+        result = call('browse',filters)
+    words = sorted(set(q.split()),key=len,reverse=True)
+    pattern = re.compile('('+'|'.join(map(re.escape,words))+')',re.I) if words else None
+    for note in result['items']:
+        note['parts'] = pattern.split(note['text']) if pattern else [note['text']]
+    return templates.TemplateResponse(request,'quick_notes.html',
+        dict(request=request,csrf=request.state.session['csrf_token'],**filters,**result),
+        headers={'Cache-Control':'no-store'})
+
+
 @router.get('/quick-notes')
-def quick_list(request: Request, before: int = 9223372036854775807):
-    result = call('list',dict(before=min(max(before,1),9223372036854775807)))
-    return templates.TemplateResponse(request,'quick_notes.html',dict(request=request,csrf=request.state.session['csrf_token'],**result),headers={'Cache-Control':'no-store'})
+def quick_list(request: Request, before: int = MAX_ID):
+    return render_notes(request,before=min(max(before,1),MAX_ID))
+
+
+@router.post('/quick-notes')
+async def quick_library(request: Request):
+    form = await request.form()
+    _csrf(request,form.get('csrf'))
+    action = form.get('action','browse')
+    q, tag = form.get('q',''), form.get('tag','')
+    if not isinstance(q,str) or not isinstance(tag,str) or len(q)>256 or len(tag)>128:
+        raise HTTPException(400)
+    try:
+        page = int(form.get('page',1))
+        before = int(form.get('before',MAX_ID))
+        i = int(form.get('id',0))
+    except (TypeError,ValueError):
+        raise HTTPException(400)
+    if not 1<=page<=MAX_ID or not 1<=before<=MAX_ID:
+        raise HTTPException(400)
+    if action in ('pin','unpin'):
+        await run_in_threadpool(call,'pin',dict(id=i,pinned=action=='pin'))
+        page = 1
+    elif action=='tags':
+        raw = form.get('tags','')
+        if not isinstance(raw,str) or len(raw)>14000:
+            raise HTTPException(400)
+        tags = [t.removeprefix('#') for t in re.split(r'[\s,，]+',raw) if t]
+        await run_in_threadpool(call,'tags',dict(id=i,tags=tags))
+    elif action!='browse':
+        raise HTTPException(400)
+    return await run_in_threadpool(render_notes,request,q,tag,page,before)
 
 
 @router.post('/quick-notes/{note_id}/delete')
