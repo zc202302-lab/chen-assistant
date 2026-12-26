@@ -59,10 +59,36 @@ async def quick_sync(request: Request):
     return JSONResponse(result,headers={'Cache-Control':'no-store'})
 
 
-@router.get('/quick-notes')
+@router.get("/quick-notes")
 def quick_list(request: Request, before: int = 9223372036854775807):
-    result = call('list',dict(before=min(max(before,1),9223372036854775807)))
-    return templates.TemplateResponse(request,'quick_notes.html',dict(request=request,csrf=request.state.session['csrf_token'],**result),headers={'Cache-Control':'no-store'})
+    result = dict(before=min(max(before, 1), 9223372036854775807))
+    return templates.TemplateResponse(
+        request,
+        "quick_notes.html",
+        dict(request=request, csrf=request.state.session["csrf_token"], **result),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@router.post("/quick-notes")
+async def quick_library(request: Request):
+    _csrf(request,request.headers.get("x-csrf-token"))
+    body = bytearray()
+    async for part in request.stream():
+        body.extend(part)
+        if len(body) > 2500000:
+            raise HTTPException(413)
+    try:
+        data = json.loads(body)
+    except (ValueError, RecursionError):
+        raise HTTPException(400)
+    if not isinstance(data, dict):
+        raise HTTPException(400)
+    action = data.get("action")
+    if action not in ("page", "write", "photo", "remove", "classify"):
+        raise HTTPException(400)
+    result = await run_in_threadpool(call, action, data)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 @router.post('/quick-notes/{note_id}/delete')

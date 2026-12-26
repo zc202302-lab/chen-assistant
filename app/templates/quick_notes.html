@@ -1,19 +1,51 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<section style="max-width:760px;margin:auto">
-<h1>随手记</h1>
-{% for id, body, created in items %}
-<article style="padding:20px 0;border-bottom:1px solid #dde5e4">
-<div style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8">{{ body|e }}</div>
-<footer style="display:flex;justify-content:space-between;margin-top:10px;color:#687a79;font-size:13px">
-<time>{{ created }}</time>
-<details><summary style="cursor:pointer">删除</summary>
-<form method="post" action="/quick-notes/{{ id }}/delete">
-<input type="hidden" name="csrf" value="{{ csrf }}">
-<button type="submit">确认删除</button></form></details>
-</footer></article>
-{% else %}<p>暂无笔记</p>{% endfor %}
-{% if older %}<a href="/quick-notes?before={{ older }}">更早的笔记</a>{% endif %}
-</section>
+<div id="journal" data-key="{{ csrf|e }}" data-before="{{ before }}">
+<style>
+#journal{max-width:850px;margin:auto;color:#213c39;--mint:#087969}
+#journal *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+#journal .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#journal .grow{flex:1 1 150px}
+#journal :is(article,.box){background:white;border:1px solid #dfeae6;border-radius:16px;margin:14px 0;padding:clamp(12px,3vw,22px);box-shadow:0 4px 15px #213c3905}
+#journal :is(input,textarea,select,button){font:inherit;font-size:14px;border:1px solid #dae7e3;border-radius:9px;background:white;color:inherit;padding:9px;max-width:100%;width:auto;height:auto}
+#journal button,#journal summary{cursor:pointer;color:var(--mint)}
+#journal :is(button:hover,.chip){background:#ecf7f3;border-color:transparent}
+#journal .on{background:var(--mint);color:white}
+#journal textarea{width:100%;resize:vertical;font-size:16px;line-height:1.7;border:0}
+#journal small,#journal time{font-size:13px;color:#607872}
+#journal .body{white-space:pre-wrap;line-height:1.85;margin:14px 0;font-size:16px}
+#journal .short{display:-webkit-box;-webkit-line-clamp:7;-webkit-box-orient:vertical;overflow:hidden}
+#journal img{max-height:165px;max-width:100%;cursor:zoom-in;border-radius:10px}
+#journal img.large{max-height:none;cursor:zoom-out}
+#journal details>div{padding:10px 0}
+#journal [hidden]{display:none!important}
+#journal .ops{margin-top:12px;border-top:1px solid #edf3f1;padding-top:10px}
+#journal .ops button{padding:6px 9px;border:0}
+#journal #msg{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#183d36;color:#fff;padding:12px 18px;border-radius:12px;z-index:9999}
+</style>
+<div class="row"><h1 class="grow">随手记</h1><button id="all" class="on">全部</button><button id="daily">每日回顾</button><button id="stars">☆ 收藏</button></div>
+<div class="box" id="editor">
+<small id="status">新记录</small>
+<textarea id="memo" rows="3" placeholder="记下此刻的想法，输入 # 添加标签…" aria-label="正文"></textarea>
+<div class="row" id="suggest"></div>
+<div class="row"><input id="labels" class="grow" placeholder="标签用空格分隔，如 工作/思考" aria-label="标签">
+<button id="attach">＋ 图片</button><input type="file" id="file" hidden accept="image/*"><button hidden id="detach">移除图片</button>
+<button id="cancel" hidden>取消</button><button class="on" id="save">保存</button></div>
+<img id="preview" hidden alt="待保存图片">
+<small>Ctrl + Enter 保存 · 可粘贴一张图片 · 草稿仅保留在当前标签页</small>
+</div>
+<div class="row"><input class="grow" id="query" type="search" maxlength="256" placeholder="搜索正文或标签，空格分隔多个词" aria-label="搜索"><select id="tag" aria-label="按标签筛选"><option value="">全部标签</option></select><button id="reset">重置</button></div>
+<details><summary>更多筛选与标签管理</summary><div class="row">
+<label>从 <input type="date" id="from"></label><label>至 <input type="date" id="until"></label>
+<select id="kind" aria-label="内容类型"><option value="">全部类型</option><option>图片</option><option>链接</option><option>纯文字</option></select>
+<select id="exclude" aria-label="排除标签"></select>
+<button id="rename">重命名或合并当前标签</button><button id="batch">批量加标签</button>
+</div></details>
+<div class="row" id="review" hidden>每天 <select id="amount"><option>3</option><option>5</option><option>10</option></select> 条，范围 <select id="days"><option value="0">全部历史</option><option value="30">近30天</option><option value="90">近90天</option><option value="365">近一年</option></select><small>回顾沿用当前筛选，排除今天</small></div>
+<div class="row"><small class="grow" id="count" role="status">正在读取…</small><button hidden id="retry">重新读取</button></div>
+<div id="feed"></div><button id="more" hidden>加载更多</button>
+<div id="msg" hidden role="alert"></div>
+</div>
+<script src="/static/quick-journal.js?v=1825"></script>
 {% endblock %}
