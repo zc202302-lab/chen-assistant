@@ -1,19 +1,89 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<section style="max-width:760px;margin:auto">
-<h1>随手记</h1>
-{% for id, body, created in items %}
-<article style="padding:20px 0;border-bottom:1px solid #dde5e4">
-<div style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8">{{ body|e }}</div>
-<footer style="display:flex;justify-content:space-between;margin-top:10px;color:#687a79;font-size:13px">
-<time>{{ created }}</time>
-<details><summary style="cursor:pointer">删除</summary>
-<form method="post" action="/quick-notes/{{ id }}/delete">
+<style>
+.qn{max-width:1080px;margin:auto;overflow-wrap:anywhere}
+.qn *{box-sizing:border-box;min-width:0}
+.qn .layout{display:grid;grid-template-columns:210px minmax(0,1fr);gap:26px;align-items:start}
+.qn .line,.qn .tools,.qn .search{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}
+.qn .line{justify-content:space-between}
+.qn .search{margin:16px 0 22px}
+.qn input{flex:1;width:100%;padding:10px 12px;border:1px solid #ccdcd6;border-radius:10px}
+.qn button,.qn summary{cursor:pointer;font-size:14px;line-height:1.55;color:#266451;background:#eef6f2;border:0;border-radius:9px;padding:7px 12px;white-space:normal;overflow-wrap:anywhere;list-style:none;box-shadow:none}
+.qn button:hover,.qn summary:hover,.qn .chosen{background:#d9eee5;color:#10503e}
+.qn .primary{background:#196951;color:white}
+.qn .labels{max-height:72vh;overflow:auto;position:sticky;top:24px}
+.qn .labels button{display:flex;gap:6px;justify-content:space-between;text-align:left;width:100%;margin:3px 0}
+.qn .labels button:not(.chosen){background:transparent;color:inherit}
+.qn .labels button:hover{background:#e5f2ec}
+.qn small,.qn time{font-size:13px;color:#657b73}
+.qn article{background:white;color:#203932;border:1px solid #dfe9e4;border-radius:16px;margin:0 0 14px;padding:18px 22px;box-shadow:0 3px 10px #153d2e05}
+.qn article.pinned{border-left:4px solid #298366}
+.qn .body{white-space:pre-wrap;line-height:1.85;margin:13px 0 18px}
+.qn mark{background:#ffedaa;color:inherit}
+.qn details[open]{width:100%}
+.qn summary{display:inline-block;background:transparent;color:#536d64}
+.qn .danger{color:#9f4039;background:#fff1ef}
+.qn .tools{gap:6px}
+.qn .edit{margin:8px 0}
+@media(max-width:760px){.qn .layout{grid-template-columns:100%;gap:12px}.qn .labels{position:static;max-height:152px}.qn article{padding:14px}.qn .search input{flex-basis:60%}}
+</style>
+{% macro fields(keep_tag=true,keep_page=true) %}
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<button type="submit">确认删除</button></form></details>
-</footer></article>
-{% else %}<p>暂无笔记</p>{% endfor %}
-{% if older %}<a href="/quick-notes?before={{ older }}">更早的笔记</a>{% endif %}
-</section>
+<input type="hidden" name="q" value="{{ q|e }}">
+<input type="hidden" name="before" value="{{ before }}">
+{% if keep_tag %}<input type="hidden" name="tag" value="{{ tag|e }}">{% endif %}
+{% if keep_page %}<input type="hidden" name="page" value="{{ page }}">{% endif %}
+{% endmacro %}
+<section class="qn">
+<div class="line"><h1>随手记</h1><small>{{ total }} 条 · 置顶优先，时间倒序</small></div>
+<form class="search" method="post" action="/quick-notes">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="tag" value="{{ tag|e }}">
+<input type="search" aria-label="全文搜索" name="q" maxlength="256" placeholder="搜索正文或标签，多词用空格分隔" value="{{ q|e }}">
+<button class="primary">搜索</button>
+{% if q or tag or before < 9223372036854775807 %}<a href="/quick-notes">重置</a>{% endif %}
+</form>
+<div class="layout">
+<form class="labels" id="qn-filter" method="post" action="/quick-notes">
+{{ fields(false,false) }}
+<button name="tag" value="" class="{{ 'chosen' if not tag }}">全部笔记</button>
+<small>标签</small>
+{% for path,n in counts %}
+<button name="tag" value="{{ path|e }}" title="{{ path|e }}" class="{{ 'chosen' if path==tag }}" style="padding-left:{{ 12 + [path.count('/')*14,84]|min }}px"><span># {{ path.split('/')[-1]|e }}</span><small>{{ n }}</small></button>
+{% else %}<p>可在笔记卡片上添加标签</p>{% endfor %}
+</form>
+<div>
+{% if tag %}<p>当前标签 · #{{ tag|e }}</p>{% endif %}
+{% for note in items %}
+<article class="{{ 'pinned' if note.pinned }}">
+<form class="line" method="post" action="/quick-notes">
+{{ fields() }}<input type="hidden" name="id" value="{{ note.id }}">
+<time>{{ note.created }}</time>
+<button name="action" value="{{ 'unpin' if note.pinned else 'pin' }}">{{ '取消置顶' if note.pinned else '置顶' }}</button>
+</form>
+<div class="body">{% for part in note.parts %}{% if loop.index0 % 2 %}<mark>{{ part|e }}</mark>{% else %}{{ part|e }}{% endif %}{% endfor %}</div>
+<div class="tools">
+{% for t in note.tags %}<button form="qn-filter" name="tag" value="{{ t|e }}">#{{ t|e }}</button>{% endfor %}
+<details><summary>{{ '编辑标签' if note.tags else '+ 添加标签' }}</summary>
+<form method="post" action="/quick-notes">
+{{ fields() }}<input type="hidden" name="id" value="{{ note.id }}">
+<small>用 / 分层，空格分隔多个标签。清空可移除分类，正文不变。</small>
+<div class="line edit"><input name="tags" aria-label="标签" maxlength="14000" value="{{ note.tags|join(' ')|e }}" placeholder="工作/项目 读书/管理">
+<button class="primary" name="action" value="tags">保存标签</button></div>
+</form></details>
+<details><summary>删除</summary>
+<form method="post" action="/quick-notes/{{ note.id }}/delete">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<button class="danger" type="submit">确认删除</button></form></details>
+</div></article>
+{% else %}<p>{{ '没有匹配的笔记' if q or tag else '暂无笔记' }}</p>{% endfor %}
+{% if pages>1 %}
+<form class="line" method="post" action="/quick-notes">{{ fields(true,false) }}
+{% if page>1 %}<button name="page" value="{{ page-1 }}">上一页</button>{% endif %}
+<small>{{ page }} / {{ pages }}</small>
+{% if page<pages %}<button name="page" value="{{ page+1 }}">下一页</button>{% endif %}
+</form>
+{% endif %}
+</div></div></section>
 {% endblock %}
