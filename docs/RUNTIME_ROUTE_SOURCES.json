@@ -24,6 +24,14 @@
     "qualname": "quick_list"
   },
   {
+    "path": "/quick-notes",
+    "methods": [
+      "POST"
+    ],
+    "source": "quick_notes.py",
+    "qualname": "quick_library"
+  },
+  {
     "path": "/quick-notes/{note_id}/delete",
     "methods": [
       "POST"
