@@ -24,14 +24,6 @@
     "name": "quick_list"
   },
   {
-    "path": "/quick-notes",
-    "methods": [
-      "POST"
-    ],
-    "module": "app.quick_notes",
-    "name": "quick_library"
-  },
-  {
     "path": "/quick-notes/{note_id}/delete",
     "methods": [
       "POST"
