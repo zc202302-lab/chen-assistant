@@ -10,7 +10,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 from quick_store import run
 
 
+def test_stylesheet():
+    app = Path(__file__).resolve().parents[1] / "app"
+    html = (app / "templates/quick_notes.html").read_text(encoding="utf8")
+    assert "<style" not in html.lower(), "Production CSP blocks embedded styles"
+    assert 'href="/static/quick-journal.css?' in html
+    css = (app / "static/quick-journal.css").read_text(encoding="utf8")
+    assert "#journal #memo" in css and "#journal .q-tabs" in css
+
+
 def test_journal():
+    test_stylesheet()
     with TemporaryDirectory() as folder:
         db = Path(folder) / "test.sqlite"
         key = Fernet.generate_key().decode()
