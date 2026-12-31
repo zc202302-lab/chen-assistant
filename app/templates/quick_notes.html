@@ -1,29 +1,34 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/quick-journal.css?v=1829">
+<link rel="stylesheet" href="/static/quick-journal.css?v=1830">
 <div id="journal" data-key="{{ csrf|e }}" data-before="{{ before }}">
 <aside class="q-side">
 <h1>随手记</h1>
 <div class="q-tabs"><button id="all" class="on">全部记录</button><button id="stars">我的收藏</button></div>
-<div class="q-filter">
-<input id="query" type="search" maxlength="256" placeholder="搜索正文或标签" aria-label="搜索">
-<select hidden id="tag" aria-label="按标签筛选"><option value="">全部标签</option></select>
-</div>
 <details id="tag-directory" open>
 <summary>标签目录</summary>
 <div id="pin-list"></div><div id="tag-list"></div>
 </details>
-<div class="q-filter q-advanced">
-<details class="filters"><summary>更多筛选</summary><div class="row">
-<label>从 <input type="date" id="from"></label><label>至 <input type="date" id="until"></label>
-<select id="kind" aria-label="内容类型"><option value="">全部类型</option><option>图片</option><option>链接</option><option>纯文字</option></select>
-<select id="exclude" aria-label="排除标签"></select>
-<button id="batch">批量加标签</button>
-</div></details>
-<button id="reset">清除筛选</button></div>
 </aside>
 <div class="q-stream">
+<div class="journal-tools" role="search" aria-label="搜索笔记">
+<div class="search-line">
+<button id="reset" hidden>清除筛选</button>
+<div class="journal-search">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+<input id="query" type="search" maxlength="256" placeholder="搜索正文或标签" aria-label="搜索正文或标签" aria-keyshortcuts="Control+k Meta+k">
+<button id="filter-toggle" aria-label="更多筛选" title="更多筛选" aria-expanded="false" aria-controls="filter-panel">
+<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
+<span id="filter-count" hidden></span></button>
+</div></div>
+<div id="filter-panel" hidden>
+<select id="tag" aria-label="按标签筛选"><option value="">全部标签</option></select>
+<select id="exclude" aria-label="排除标签"></select>
+<select id="kind" aria-label="内容类型"><option value="">全部类型</option><option>图片</option><option>链接</option><option>纯文字</option></select>
+<label>从 <input type="date" id="from"></label><label>至 <input type="date" id="until"></label>
+</div>
+</div>
 <div class="box" id="editor">
 <textarea id="memo" rows="1" title="Ctrl + Enter 保存，可直接粘贴图片" placeholder="记下此刻的想法…" aria-label="正文"></textarea>
 <div class="row" id="suggest"></div>
@@ -32,10 +37,10 @@
 <button id="cancel" hidden>取消</button><button class="on" id="save">保存</button></div>
 <img id="preview" hidden alt="待保存图片">
 </div>
-<div class="row"><small class="grow" id="count" role="status">正在读取…</small><button hidden id="retry">重新读取</button></div>
+<div class="row"><small class="grow" id="count" role="status">正在读取…</small><button id="batch" hidden>批量加标签</button><button hidden id="retry">重新读取</button></div>
 <div id="feed"></div><button id="more" hidden>加载更多</button>
 </div>
 <div id="msg" hidden role="alert"></div>
 </div>
-<script src="/static/quick-journal.js?v=1829"></script>
+<script src="/static/quick-journal.js?v=1830"></script>
 {% endblock %}

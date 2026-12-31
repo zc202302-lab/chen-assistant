@@ -119,7 +119,7 @@
       box.replaceChildren(
         new Option(id === "tag" ? "全部标签" : "排除标签", ""),
       );
-      if (id === "tag") box.add(new Option("无标签", "*"));
+      if (id === "tag") box.add(new Option("无标签 · "+notes.filter(n=>!n.tags.length).length, "*"));
       for (let t of tags) box.add(new Option(t + " · " + counts.get(t), t));
       box.value = v;
       if (box.selectedIndex < 0) box.selectedIndex = 0;
@@ -149,7 +149,7 @@
   function directory() {
     const current = $("tag").value, pinned = $("pin-list"), tree = $("tag-list");
     const counts = new Map(), children = new Map();
-    for (const n of notes) for (const t of n.paths.length ? n.paths : ["*"])
+    for (const n of notes) for (const t of n.paths)
       counts.set(t,(counts.get(t)||0)+1);
     for (const t of tags) {
       const parent = t.includes("/") ? t.slice(0,t.lastIndexOf("/")) : "";
@@ -171,12 +171,12 @@
         toggle.setAttribute("aria-expanded",String(expanded.has(t)));
         toggle.setAttribute("aria-label","展开或折叠 "+t);
       } else el(row,"span","#","branch");
-      const label = t==="*"?"无标签":box===tree?t.split("/").pop():t;
+      const label = box===tree?t.split("/").pop():t;
       const choose=btn(row,label,()=>{
         $("tag").value=current===t?"":t;
         mode="all";limit=20;
         if (branch) expanded.add(t);
-        if (t!=="*") for(const parent of paths(t).slice(0,-1)) expanded.add(parent);
+        for(const parent of paths(t).slice(0,-1)) expanded.add(parent);
         render();
         if(innerWidth<=820) $("tag-directory").open=false;
         if(root.getBoundingClientRect().top<0) root.scrollIntoView({block:"start"});
@@ -184,14 +184,12 @@
       choose.title=t; choose.setAttribute("aria-pressed",String(current===t));
       const end=el(row,"div","","tag-end");
       el(end,"small",String(counts.get(t)||0));
-      if(t!=="*") {
-        const menu=options(end,"标签操作 "+t);
-        btn(menu,isPin?"取消置顶":"置顶",()=>mutate(async()=>{
-          pins=(await api("tag_pin",{tag:t,active:!isPin})).pins;
-          directory();
-        }));
-        btn(menu,"重命名或合并",()=>renameTag(t));
-      }
+      const menu=options(end,"标签操作 "+t);
+      btn(menu,isPin?"取消置顶":"置顶",()=>mutate(async()=>{
+        pins=(await api("tag_pin",{tag:t,active:!isPin})).pins;
+        directory();
+      }));
+      btn(menu,"重命名或合并",()=>renameTag(t));
       if(branch && expanded.has(t)) for(const child of children.get(t)) line(box,child,depth+1);
     }
     const visiblePins=pins.filter(t=>counts.has(t));
@@ -201,10 +199,31 @@
       el(tree,"h3","全部标签");
     }
     for(const t of children.get("")||[]) line(tree,t);
-    line(tree,"*");
   }
   const words = () =>
     $("query").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const filterIds=["tag","exclude","kind","from","until"];
+  function toggleFilters(open){
+    $("filter-panel").hidden=!open;
+    $("filter-toggle").setAttribute("aria-expanded",String(open));
+  }
+  $("filter-toggle").onclick=()=>toggleFilters($("filter-panel").hidden);
+  document.addEventListener("keydown",e=>{
+    if(activeCard || e.isComposing || e.defaultPrevented) return;
+    if((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase()==="k"){
+      e.preventDefault();
+      $("query").focus();
+      $("query").select();
+    }
+    if(e.key==="Escape" && !$("filter-panel").hidden && e.target.closest(".journal-tools")){
+      toggleFilters(false);
+      $("filter-toggle").focus();
+    }
+  });
+  function updateBatch(){
+    $("batch").hidden=!selected.size;
+    $("batch").textContent="批量加标签 ("+selected.size+")";
+  }
   function render() {
     if(activeCard) return;
     directory();
@@ -212,6 +231,11 @@
       tag = $("tag").value,
       ex = $("exclude").value,
       kind = $("kind").value;
+    const active=filterIds.filter(id=>$(id).value);
+    $("filter-count").hidden=!active.length;
+    $("filter-count").textContent=String(active.length);
+    $("reset").hidden=!active.length && !q.length;
+    updateBatch();
     for (let id of ["all", "stars"])
       $(id).classList.toggle("on", mode === id && !(tag && id==="all"));
     let list = notes.filter((n) => {
@@ -238,12 +262,7 @@
       ).toLowerCase();
       return q.every((w) => s.includes(w));
     });
-    $("count").textContent = list.length
-      ? "共 " +
-        list.length +
-        " 条" +
-        (selected.size ? " · 已选 " + selected.size + " 条" : "")
-        : "暂无匹配记录";
+    $("count").textContent = list.length ? "共 " + list.length + " 条" : "暂无匹配记录";
     if(tag) $("count").textContent=(tag==="*"?"无标签":"#"+tag)+" · "+$("count").textContent;
     photoObserver.disconnect();
     feed.replaceChildren();
@@ -345,15 +364,11 @@
       check.setAttribute("aria-label", "选择记录");
       check.onchange = () => {
         check.checked ? selected.add(n.id) : selected.delete(n.id);
-        $("batch").textContent = "批量加标签 (" + selected.size + ")";
+        updateBatch();
       };
     }
     const time=el(h,"time",n.created.slice(0,16),"grow");
     time.title=n.created+(n.changed?" · 编辑于 "+n.changed:"");
-    const star=btn(h,n.star?"★":"☆",()=>classify([{...meta(n),star:!n.star}]),"favorite");
-    star.title=n.star?"取消收藏":"收藏";
-    star.setAttribute("aria-label",star.title);
-    star.setAttribute("aria-pressed",String(n.star));
     const ops=options(h,"笔记操作");
     body(a, n.text);
     if (n.photo) {
@@ -373,12 +388,13 @@
           $("tag").value = t;
           mode = "all";
           render();
-          $("query").scrollIntoView();
+          $("query").scrollIntoView({block:"center"});
         },
         "chip",
       );
 
     btn(ops, "编辑", () => edit(n,a));
+    btn(ops,n.star?"取消收藏":"收藏",()=>classify([{...meta(n),star:!n.star}]));
     btn(ops, "复制", async () => {
       try {
         await navigator.clipboard.writeText(n.text);
@@ -705,10 +721,9 @@
     if (e.key === "Escape") memo.blur();
   });
   function reset() {
-    for (let id of ["tag", "query", "from", "until", "exclude", "kind"])
+    for (let id of ["query",...filterIds])
       $(id).value = "";
-    selected.clear();
-    mode = "all";
+    toggleFilters(false);
     limit = 20;
     render();
   }
@@ -721,15 +736,9 @@
       limit = 20;
       render();
     };
-  for (let id of [
-    "query",
-    "tag",
-    "exclude",
-    "from",
-    "until",
-    "kind",
-  ])
+  for (let id of ["query",...filterIds])
     $(id).oninput = () => {
+      if(id==="tag") for(const parent of paths($("tag").value).slice(0,-1)) expanded.add(parent);
       limit = 20;
       render();
     };
