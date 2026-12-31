@@ -10,7 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from fastapi import FastAPI,Request
 from fastapi.staticfiles import StaticFiles
 from app.templating import Jinja2Templates
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 import uvicorn
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -107,7 +107,7 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not page.locator('#edit-labels').is_visible()
             assert page.locator('.focus-mirror .journal-tag').inner_text()=='#项目/学习'
             page.set_viewport_size({'width':390,'height':420})
-            page.wait_for_function("document.querySelector('#edit-save').getBoundingClientRect().bottom <= innerHeight")
+            expect(page.locator('#edit-save')).to_be_in_viewport(ratio=1)
             page.tap('#edit-cancel')
             page.set_viewport_size({'width':390,'height':844})
             page.locator('#feed article .body').dblclick()
@@ -128,7 +128,11 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.input_value('#memo')=='离线记录 #笔记'
             page.tap('#memo')
             page.evaluate("navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).then(()=>true)")
-            page.wait_for_function("!!navigator.serviceWorker.controller")
+            for _ in range(100):
+                if page.evaluate("!!navigator.serviceWorker.controller"):
+                    break
+                time.sleep(.05)
+            assert page.evaluate("!!navigator.serviceWorker.controller")
             ctx.set_offline(True)
             page.tap('#save')
             page.wait_for_selector('#queue')
