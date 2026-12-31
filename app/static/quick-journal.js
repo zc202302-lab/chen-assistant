@@ -21,7 +21,6 @@
           .map((t) => t.replace(/^#/, ""))
           .filter(Boolean),
       ),
-    today = () => new Date(Date.now() + 28800000).toISOString().slice(0, 10),
     uid = () => crypto.randomUUID().replaceAll("-", "");
   let notes = [],
     mode = "all",
@@ -131,6 +130,22 @@
   const narrow = matchMedia("(max-width:820px)");
   $("tag-directory").open = !narrow.matches;
   narrow.addEventListener("change",()=>{ $("tag-directory").open = !narrow.matches; });
+  function options(host,label) {
+    const more=btn(host,"⋯",()=>{
+      if(ops.matches(":popover-open"))return ops.hidePopover();
+      ops.showPopover();
+      const rect=more.getBoundingClientRect();
+      ops.style.left=Math.max(6,rect.right-ops.offsetWidth)+"px";
+      ops.style.top=Math.max(6,rect.bottom+ops.offsetHeight>innerHeight?rect.top-ops.offsetHeight:rect.bottom)+"px";
+    },"actions");
+    more.setAttribute("aria-label",label);
+    more.setAttribute("aria-expanded","false");
+    const ops=el(host,"div","","note-options");
+    ops.setAttribute("popover","auto");
+    ops.ontoggle=()=>more.setAttribute("aria-expanded",String(ops.matches(":popover-open")));
+    ops.addEventListener("click",()=>ops.hidePopover(),true);
+    return ops;
+  }
   function directory() {
     const current = $("tag").value, pinned = $("pin-list"), tree = $("tag-list");
     const counts = new Map(), children = new Map();
@@ -145,10 +160,11 @@
     function line(box,t,depth=0) {
       const row = el(box,"div","","tagline"), isPin = pins.includes(t);
       row.classList.toggle("chosen",current===t);
-      row.style.paddingLeft = Math.min(depth,4)*12+"px";
+      row.style.paddingLeft = Math.min(depth,6)*16+"px";
+      row.classList.toggle("ancestor",current.startsWith(t+"/"));
       const branch = box===tree && children.has(t);
       if (branch) {
-        const toggle=btn(row,expanded.has(t)?"⌄":"›",()=>{
+        const toggle=btn(row,"",()=>{
           if (expanded.has(t)) expanded.delete(t); else expanded.add(t);
           directory();
         },"branch");
@@ -166,28 +182,26 @@
         if(root.getBoundingClientRect().top<0) root.scrollIntoView({block:"start"});
       },"tagname");
       choose.title=t; choose.setAttribute("aria-pressed",String(current===t));
-      el(row,"small",String(counts.get(t)||0));
+      const end=el(row,"div","","tag-end");
+      el(end,"small",String(counts.get(t)||0));
       if(t!=="*") {
-        const pin=btn(row,isPin?"★":"☆",()=>mutate(async()=>{
+        const menu=options(end,"标签操作 "+t);
+        btn(menu,isPin?"取消置顶":"置顶",()=>mutate(async()=>{
           pins=(await api("tag_pin",{tag:t,active:!isPin})).pins;
           directory();
-        }),"pin");
-        pin.title=(isPin?"取消置顶 ":"置顶 ")+t;
-        pin.setAttribute("aria-label",pin.title);
+        }));
+        btn(menu,"重命名或合并",()=>renameTag(t));
       }
       if(branch && expanded.has(t)) for(const child of children.get(t)) line(box,child,depth+1);
     }
-    el(pinned,"h3","置顶标签");
-    for (const t of pins) if(counts.has(t)) line(pinned,t);
-    if(pinned.childElementCount===1) el(pinned,"small","点击标签旁的 ☆ 置顶");
-    el(tree,"h3","全部标签");
+    const visiblePins=pins.filter(t=>counts.has(t));
+    if(visiblePins.length) {
+      el(pinned,"h3","置顶标签");
+      for(const t of visiblePins) line(pinned,t);
+      el(tree,"h3","全部标签");
+    }
     for(const t of children.get("")||[]) line(tree,t);
     line(tree,"*");
-  }
-  function hash(s) {
-    let v = 0;
-    for (let c of s) v = (Math.imul(31, v) + c.charCodeAt(0)) | 0;
-    return v >>> 0;
   }
   const words = () =>
     $("query").value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -197,22 +211,13 @@
     const q = words(),
       tag = $("tag").value,
       ex = $("exclude").value,
-      kind = $("kind").value,
-      date = today(),
-      days = +$("days").value;
-    for (let id of ["all", "stars", "daily"])
+      kind = $("kind").value;
+    for (let id of ["all", "stars"])
       $(id).classList.toggle("on", mode === id && !(tag && id==="all"));
-    $("review").hidden = mode !== "daily";
     let list = notes.filter((n) => {
       let d = n.created.slice(0, 10),
         link = /https?:\/\/\S+/i.test(n.text);
-      if (
-        (mode === "stars" && !n.star) ||
-        (mode === "daily" &&
-          (d >= date ||
-            (days && Date.parse(date) - Date.parse(d) > days * 86400000)))
-      )
-        return false;
+      if (mode === "stars" && !n.star) return false;
       if (
         (tag === "*" ? n.tags.length : tag && !n.paths.includes(tag)) ||
         (ex && n.paths.includes(ex)) ||
@@ -233,23 +238,11 @@
       ).toLowerCase();
       return q.every((w) => s.includes(w));
     });
-    if (mode === "daily") {
-      let rank = (n) => {
-        let x = hash(n.id + "-" + date);
-        x = Math.imul(x ^ (x >>> 16), 0x45d9f3b);
-        return Math.imul(x ^ (x >>> 16), 0x45d9f3b) >>> 0;
-      };
-      list = list
-        .sort((a, b) => rank(a) - rank(b))
-        .slice(0, +$("amount").value);
-    }
     $("count").textContent = list.length
       ? "共 " +
         list.length +
         " 条" +
         (selected.size ? " · 已选 " + selected.size + " 条" : "")
-      : mode === "daily"
-        ? "当前范围没有往日记录"
         : "暂无匹配记录";
     if(tag) $("count").textContent=(tag==="*"?"无标签":"#"+tag)+" · "+$("count").textContent;
     photoObserver.disconnect();
@@ -328,8 +321,22 @@
     a.dataset.note=String(n.id);
     a.ondblclick = (event) => {
       if(event.target.closest("article")!==a || event.target.closest("button,a,img,input,textarea,select,label")) return;
+      const body=event.target.closest(".body");
+      let offset=0;
+      if(body){
+        const {clientX:x,clientY:y}=event;
+        const point=document.caretPositionFromPoint?.(x,y) ?? document.caretRangeFromPoint?.(x,y);
+        const node=point?.offsetNode ?? point?.startContainer;
+        if(node && body.contains(node)){
+          // Range and textarea both count UTF-16 units, including links and highlighted text.
+          const prefix=document.createRange();
+          prefix.selectNodeContents(body);
+          prefix.setEnd(node,point.offset ?? point.startOffset);
+          offset=prefix.toString().replace(/\r\n?/g,"\n").length;
+        }
+      }
       window.getSelection()?.removeAllRanges();
-      edit(n,a);
+      edit(n,a,offset);
     };
     if (!nested) {
       let check = el(h, "input");
@@ -347,19 +354,7 @@
     star.title=n.star?"取消收藏":"收藏";
     star.setAttribute("aria-label",star.title);
     star.setAttribute("aria-pressed",String(n.star));
-    const more=btn(h,"⋯",()=>{
-      if(ops.matches(":popover-open"))return ops.hidePopover();
-      ops.showPopover();
-      const rect=more.getBoundingClientRect();
-      ops.style.left=Math.max(6,rect.right-ops.offsetWidth)+"px";
-      ops.style.top=Math.max(6,rect.bottom+ops.offsetHeight>innerHeight?rect.top-ops.offsetHeight:rect.bottom)+"px";
-    },"actions");
-    more.setAttribute("aria-label","笔记操作");
-    more.setAttribute("aria-expanded","false");
-    const ops=el(h,"div","","note-options");
-    ops.setAttribute("popover","auto");
-    ops.ontoggle=()=>more.setAttribute("aria-expanded",String(ops.matches(":popover-open")));
-    ops.addEventListener("click",()=>ops.hidePopover(),true);
+    const ops=options(h,"笔记操作");
     body(a, n.text);
     if (n.photo) {
       let img = el(a, "img");
@@ -455,9 +450,7 @@
       await load();
     });
   }
-  $("rename").onclick = () => {
-    let t = $("tag").value;
-    if (!t || t === "*") return notify("请先选择标签");
+  function renameTag(t) {
     let name = prompt(
       "新标签名（同名将合并，包含子标签，保留原文）",
       t,
@@ -518,7 +511,7 @@
     showImage();
     draft();
   }
-  function edit(n,a) {
+  function edit(n,a,offset=0) {
     if (busy || loading || photoBusy || activeCard) return;
     activeCard=a;
     const form=$("editor").cloneNode(true), fields={};
@@ -564,7 +557,7 @@
     observeWidth(area);
     if(area.getBoundingClientRect().bottom<80 || area.getBoundingClientRect().top>innerHeight-60) area.scrollIntoView({block:"center"});
     area.focus({preventScroll:true});
-    area.setSelectionRange(0,0);
+    area.setSelectionRange(offset,offset);
     function warn(e){e.preventDefault();e.returnValue=""}
     window.addEventListener("beforeunload",warn);
     function close(){
@@ -721,7 +714,7 @@
   }
   $("reset").onclick = reset;
   $("retry").onclick = load;
-  for (let id of ["all", "daily", "stars"])
+  for (let id of ["all", "stars"])
     $(id).onclick = () => {
       if(id==="all") $("tag").value="";
       mode = id;
@@ -735,8 +728,6 @@
     "from",
     "until",
     "kind",
-    "amount",
-    "days",
   ])
     $(id).oninput = () => {
       limit = 20;
