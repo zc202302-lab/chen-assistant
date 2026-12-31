@@ -906,7 +906,25 @@
     fit(memo);
   }
   memo.addEventListener("focus",()=>{if(narrow.matches)compose(true)});
-  $("collapse").onclick=()=>compose(false);
+  // Consume the first outside tap so dismissing a draft never opens a link or menu.
+  const outsideComposer=e=>narrow.matches && root.classList.contains("writing") &&
+    !root.classList.contains("full") && !$("dock").contains(e.target);
+  document.addEventListener("click",e=>{
+    if(!outsideComposer(e))return;
+    e.preventDefault();
+    e.stopPropagation();
+    compose(false);
+  },true);
+  let outsideTouch=null;
+  document.addEventListener("touchstart",e=>{
+    outsideTouch=outsideComposer(e) && e.touches.length===1 ? e.touches[0]:null;
+  },{passive:true,capture:true});
+  document.addEventListener("touchmove",e=>{
+    if(outsideTouch && e.touches.length===1 && Math.abs(e.touches[0].clientY-outsideTouch.clientY)>12){
+      outsideTouch=null;
+      compose(false);
+    }
+  },{passive:true});
   $("expand").onclick=()=>{
     $("expand").textContent=root.classList.toggle("full")?"缩小":"全屏";
     memo.focus();
@@ -940,7 +958,7 @@
     let hold,start;
     const cancel=()=>clearTimeout(hold);
     card.addEventListener("pointerdown",e=>{
-      if(!narrow.matches || activeCard || e.target.closest("button,input,img,a,textarea,article")!==card)return;
+      if(!narrow.matches || root.classList.contains("writing") || activeCard || e.target.closest("button,input,img,a,textarea,article")!==card)return;
       start=e;
       hold=setTimeout(()=>{
         window.getSelection()?.removeAllRanges();
@@ -965,7 +983,7 @@
   viewer.onclose=()=>large.removeAttribute("src");
   let pull=null;
   feed.addEventListener("touchstart",e=>{
-    pull=scrollY<=0 && narrow.matches && !activeCard && !savedView && !selected.size && e.touches.length===1 ? e.touches[0]:null;
+    pull=!root.classList.contains("writing") && scrollY<=0 && narrow.matches && !activeCard && !savedView && !selected.size && e.touches.length===1 ? e.touches[0]:null;
   },{passive:true});
   feed.addEventListener("touchend",e=>{
     const t=e.changedTouches[0];

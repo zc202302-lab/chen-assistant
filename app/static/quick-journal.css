@@ -234,3 +234,5 @@
  #journal .bar .global-primary-nav a[href="/"]{display:grid;place-items:center;width:42px;height:42px;min-width:42px;padding:0;font-size:14px;font-weight:500;color:var(--mint);background:none;box-shadow:none}
  #journal #journal-title{flex:1;max-width:calc(100% - 138px)}
 }
+
+@media(max-width:820px){#journal #compose-actions{justify-content:flex-end}}
