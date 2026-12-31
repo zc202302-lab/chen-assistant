@@ -13,12 +13,13 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   {% if request.url.path == "/quick-notes" %}
   <meta name="apple-mobile-web-app-title" content="随手记">
-  <link rel="manifest" href="/static/journal.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/journal-180.png">
+  <link rel="manifest" href="/static/journal.webmanifest?v=1832">
   {% else %}
   <meta name="apple-mobile-web-app-title" content="晨的助手">
   <link rel="manifest" href="/manifest.webmanifest">
-  {% endif %}
   <link rel="apple-touch-icon" href="/static/icon-180.png">
+  {% endif %}
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/app.css?v=0320">
   <link rel="stylesheet" href="/static/v028.css?v=1718">
