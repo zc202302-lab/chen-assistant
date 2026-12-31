@@ -105,3 +105,25 @@
 #journal{scroll-margin-top:95px}
 #journal .q-filter.q-advanced{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;padding-top:10px}
 #journal .filters[open]{width:100%}
+
+#journal{padding-top:6px}
+#journal #editor{padding:12px 18px;margin-bottom:12px}
+#journal :is(#memo,#edit-memo){min-height:36px;max-height:none;overflow:hidden;resize:none;line-height:1.7;padding:5px 0;display:block;field-sizing:fixed}
+#journal #editor .row:not(#suggest){margin-top:5px;padding-top:7px}
+#journal #editor :is(button,input){padding-block:6px}
+#journal article{padding:12px 20px 14px;margin-bottom:10px}
+#journal article .body{margin:5px 0 0;line-height:1.72}
+#journal article .row:has(.chip){margin-top:8px}
+#journal article>.row:first-child{gap:5px}
+#journal article>.row:first-child :is(.actions,.favorite){font-size:19px;line-height:1;padding:5px 7px;min-width:32px}
+#journal .favorite[aria-pressed=true]{color:#ad7218!important}
+#journal .note-options{position:fixed;inset:auto;margin:0;width:142px;padding:5px;background:#fff;border:1px solid #dfe6eb;border-radius:12px;box-shadow:0 6px 28px #14293622}
+#journal .note-options:popover-open{display:grid}
+#journal article .note-options button{font-size:14px;text-align:left;padding:8px 14px}
+#journal article .note-options button:hover{background:#eff6f3;color:var(--mint)}
+#journal article .note-options button:last-child{color:#a23737}
+#journal #count{margin:1px 0 8px}
+#journal .q-filter{margin-top:12px;padding-top:12px}
+#journal .q-side h1{margin-bottom:12px}
+#journal #tag-directory h3{margin:14px 0 6px}
+@media(max-width:820px){#journal article,#journal #editor{padding:10px 12px}#journal .q-stream time{flex-basis:116px}}

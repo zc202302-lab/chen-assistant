@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/quick-journal.css?v=1827">
+<link rel="stylesheet" href="/static/quick-journal.css?v=1828">
 <div id="journal" data-key="{{ csrf|e }}" data-before="{{ before }}">
 <aside class="q-side">
 <h1>随手记</h1>
@@ -25,14 +25,12 @@
 </aside>
 <div class="q-stream">
 <div class="box" id="editor">
-<small id="status">新记录</small>
-<textarea id="memo" rows="3" placeholder="记下此刻的想法，输入 # 添加标签…" aria-label="正文"></textarea>
+<textarea id="memo" rows="1" title="Ctrl + Enter 保存，可直接粘贴图片" placeholder="记下此刻的想法…" aria-label="正文"></textarea>
 <div class="row" id="suggest"></div>
 <div class="row"><input id="labels" class="grow" placeholder="# 标签，用空格分隔" aria-label="标签">
 <button id="attach">＋ 图片</button><input type="file" id="file" hidden accept="image/*"><button hidden id="detach">移除图片</button>
 <button id="cancel" hidden>取消</button><button class="on" id="save">保存</button></div>
 <img id="preview" hidden alt="待保存图片">
-<small>Ctrl + Enter 保存 · 支持粘贴图片 · 草稿仅存于当前标签页</small>
 </div>
 <div class="row" id="review" hidden>每天 <select id="amount"><option>3</option><option>5</option><option>10</option></select> 条，范围 <select id="days"><option value="0">全部历史</option><option value="30">近30天</option><option value="90">近90天</option><option value="365">近一年</option></select><small>回顾沿用当前筛选，排除今天</small></div>
 <div class="row"><small class="grow" id="count" role="status">正在读取…</small><button hidden id="retry">重新读取</button></div>
@@ -40,5 +38,5 @@
 </div>
 <div id="msg" hidden role="alert"></div>
 </div>
-<script src="/static/quick-journal.js?v=1827"></script>
+<script src="/static/quick-journal.js?v=1828"></script>
 {% endblock %}
