@@ -85,7 +85,7 @@ async def quick_library(request: Request):
     if not isinstance(data, dict):
         raise HTTPException(400)
     action = data.get("action")
-    if action not in ("page", "write", "photo", "remove", "classify"):
+    if action not in ("page", "write", "photo", "remove", "classify", "tag_pin"):
         raise HTTPException(400)
     result = await run_in_threadpool(call, action, data)
     return JSONResponse(result, headers={"Cache-Control": "no-store"})

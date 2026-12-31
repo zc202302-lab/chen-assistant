@@ -71,3 +71,37 @@
  #journal article article{padding:8px}
 }
 @media(min-width:1050px){main.page:has(> #journal){max-width:1148px!important;width:96%!important;margin-inline:auto!important}}
+
+#journal #tag-directory{margin:14px 0 0;border-top:1px solid #dce3ea}
+#journal #tag-directory>summary{display:none}
+#journal #tag-directory>div{padding:0}
+#journal #tag-directory h3{margin:21px 0 9px;font-size:13px;color:#778498;font-weight:500}
+#journal .tagline{display:flex;align-items:center;border-radius:8px;gap:3px;margin:2px 0;min-height:38px}
+#journal .tagline:hover{background:#eff3f5}
+#journal .tagline.chosen{background:#ddefe6;color:#116348;font-weight:600}
+#journal .tagline button{border:0;background:transparent;color:inherit;padding:7px 2px;line-height:1.5}
+#journal .tagline .branch,#journal .tagline .pin{flex:none;width:26px;text-align:center;color:#638077;font-size:17px}
+#journal .tagline .tagname{flex:1;text-align:left;font-size:15px}
+#journal .tagline button:hover{color:#07815c}
+#journal #pin-list .pin{color:#128263}
+#journal .tagline small{font-variant-numeric:tabular-nums;font-size:12px}
+#journal .editing{border-color:#72b097;box-shadow:0 0 0 3px #25866310}
+#journal #edit-editor{margin:0;padding:0;border:none;box-shadow:none}
+#journal #edit-memo{font-size:16px;padding:9px 0;line-height:1.9;min-height:100px;max-height:55vh;outline:none}
+#journal #edit-status{font-weight:600;color:var(--mint)}
+#journal #edit-editor>small:last-child{display:block;margin-top:10px}
+#journal #edit-editor .row{margin-top:8px}
+#journal .body{cursor:text}
+@media(min-width:821px){
+ #journal .q-side{position:sticky;top:90px;max-height:calc(100vh - 110px);overflow-y:auto;scrollbar-width:thin;padding-right:6px}
+}
+@media(max-width:820px){
+ #journal #tag-directory>summary{display:list-item;padding:10px 0;font-size:14px;color:var(--mint)}
+ #journal #tag-directory{margin:0 0 6px}
+ #journal #tag-directory[open]{max-height:48vh;overflow:auto}
+ #journal .q-filter input#query{grid-column:1/-1}
+ #journal #edit-labels{flex:1 1 100%}
+}
+#journal{scroll-margin-top:95px}
+#journal .q-filter.q-advanced{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px;padding-top:10px}
+#journal .filters[open]{width:100%}
