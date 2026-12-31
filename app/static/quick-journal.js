@@ -811,6 +811,17 @@
     root.querySelector(".q-stream").inert=open;
     if(open) $("drawer-close").focus({preventScroll:true});
   }
+  const navigation=document.querySelector(".topbar .global-primary-nav");
+  const anchor=document.createComment("journal navigation");
+  if(navigation){
+    navigation.before(anchor);
+    const placeNavigation=()=>{
+      if(narrow.matches)$("drawer-open").after(navigation);
+      else anchor.after(navigation);
+    };
+    placeNavigation();
+    narrow.addEventListener("change",placeNavigation);
+  }
   $("drawer-open").onclick=()=>drawer(true);
   $("drawer-close").onclick=$("veil").onclick=()=>drawer(false);
   for(const id of ["stars","all"]) $(id).addEventListener("click",()=>drawer(false));

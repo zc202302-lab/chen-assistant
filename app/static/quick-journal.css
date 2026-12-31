@@ -227,3 +227,10 @@
  #journal #viewer img{width:100%;max-height:100dvh;object-fit:contain;touch-action:pinch-zoom;cursor:default}
  #journal #viewer button{position:absolute;top:calc(12px + var(--top));right:12px;z-index:1;font-size:24px;width:46px;color:white;background:#30383c;border:none}
 }
+
+@media(max-width:820px){
+ #journal .bar .global-primary-nav{width:auto;padding:0;box-shadow:none;border:0;background:none;backdrop-filter:none}
+ #journal .bar .global-primary-nav a:not([href="/"]){display:none}
+ #journal .bar .global-primary-nav a[href="/"]{display:grid;place-items:center;width:42px;height:42px;min-width:42px;padding:0;font-size:14px;font-weight:500;color:var(--mint);background:none;box-shadow:none}
+ #journal #journal-title{flex:1;max-width:calc(100% - 138px)}
+}
