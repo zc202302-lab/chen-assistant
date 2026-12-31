@@ -131,7 +131,14 @@ def main():
                 expect(page).to_have_url('http://127.0.0.1:8141/quick-notes')
                 expect(page.locator('main h1')).to_have_text('随手记')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
-                page.locator('.global-primary-nav > a[href="/"]').click()
+                if width <= 820:
+                    expect(page.locator('#journal .bar a[href="/"]')).to_have_count(0)
+                    page.locator('#drawer-open').click()
+                    home_link = page.locator('#directory a[href="/"]')
+                else:
+                    home_link = page.locator('.global-primary-nav > a[href="/"]')
+                expect(home_link).to_be_visible()
+                home_link.click()
                 expect(page).to_have_url('http://127.0.0.1:8141/')
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
             page.set_viewport_size({'width': 1450, 'height': 950})
@@ -244,4 +251,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

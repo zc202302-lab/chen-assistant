@@ -276,6 +276,100 @@
     for (let n of list.slice(0, limit)) card(feed, n);
     $("more").hidden = list.length <= limit;
   }
+  function tagText(parent,text,append){
+    let start=0;
+    for(const match of text.matchAll(/(?:^|\s)#([\p{L}\p{N}_.-]+(?:\/[\p{L}\p{N}_.-]+)*)/gu)){
+      const end=match.index+match[0].length, at=end-match[1].length-1;
+      append(parent,text.slice(start,at));
+      append(el(parent,"span","","journal-tag"),text.slice(at,end));
+      start=end;
+    }
+    append(parent,text.slice(start));
+  }
+
+  function focusNote(form,fields,n,offset){
+    const {memo:area,labels:input,save,cancel,attach,detach,preview,file}=fields;
+    const shell=el(root,"div","","focus-layer");
+    shell.setAttribute("role","dialog");
+    shell.setAttribute("aria-modal","true");
+    shell.setAttribute("aria-label","编辑笔记");
+    shell.append(form);
+    const head=el(form,"div","","focus-head");
+    head.append(cancel);
+    cancel.textContent="⌄";
+    cancel.setAttribute("aria-label","退出编辑");
+    el(head,"time",n.created);
+    const written=new Set(inline(n.text));
+    const extras=n.tags.filter(t=>!written.has(t));
+    input.value=extras.join(" ");
+    input.hidden=!extras.length;
+    input.placeholder="额外标签，空格分隔";
+    input.setAttribute("aria-label","额外标签");
+    form.append(input);
+    const field=el(form,"div","","focus-text");
+    const mirror=el(field,"div","","focus-mirror");
+    mirror.setAttribute("aria-hidden","true");
+    field.append(area);
+    area.removeAttribute("style");
+    area.placeholder="写下想法…";
+    area.spellcheck=false;
+    const photoRow=el(form,"div","","focus-photo");
+    photoRow.append(preview,detach);
+    const tools=el(form,"div","","focus-tools");
+    function tool(label,name,fn){
+      const button=btn(tools,label,fn);
+      button.setAttribute("aria-label",name);
+      button.title=name;
+      button.onmousedown=e=>e.preventDefault();
+      return button;
+    }
+    function insert(value){
+      area.setRangeText(value,area.selectionStart,area.selectionEnd,"end");
+      area.focus({preventScroll:true});
+      paintText();
+    }
+    tool("#","插入标签",()=>insert(area.selectionStart && !/\s/.test(area.value[area.selectionStart-1])?" #":"#"));
+    attach.setAttribute("aria-label","添加图片");
+    attach.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg>';
+    tools.append(attach,file);
+    tool("☷","插入列表项",()=>insert((area.selectionStart && area.value[area.selectionStart-1]!=="\n"?"\n":"")+"• "));
+    const extra=tool("标签","编辑额外标签",()=>{
+      input.hidden=!input.hidden;
+      extra.setAttribute("aria-expanded",String(!input.hidden));
+      (input.hidden?area:input).focus({preventScroll:true});
+    });
+    extra.setAttribute("aria-expanded",String(!input.hidden));
+    tools.append(save);
+    save.textContent="✓";
+    save.setAttribute("aria-label","保存修改");
+    for(const child of [...form.children])if(child.classList.contains("row")) child.remove();
+    const syncScroll=()=>{mirror.scrollTop=area.scrollTop};
+    function paintText(){
+      mirror.replaceChildren();
+      tagText(mirror,area.value,(p,s)=>p.append(s));
+      mirror.append("\n");
+      syncScroll();
+    }
+    area.addEventListener("scroll",syncScroll);
+    area.addEventListener("input",paintText);
+    area.oncompositionstart=()=>field.classList.add("composing");
+    area.oncompositionend=()=>{field.classList.remove("composing");paintText()};
+    area.focus({preventScroll:true});
+    area.setSelectionRange(offset,offset);
+    // Measure the wrapped prefix using exactly the same width and font as the editor.
+    function reveal(){
+      if(!shell.isConnected)return;
+      mirror.textContent=area.value.slice(0,area.selectionStart);
+      const marker=el(mirror,"span","\u200b");
+      area.scrollTop=Math.max(0,marker.offsetTop-area.clientHeight/2);
+      paintText();
+    }
+    reveal();
+    const observer=new ResizeObserver(reveal);
+    observer.observe(area);
+    return {shell,extras,remove(){observer.disconnect();shell.remove()}};
+  }
+
   function body(parent, text) {
     let b = el(parent, "div", "", "body short"),
       q = words().map((s) => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&")),
@@ -291,7 +385,7 @@
         a.target = "_blank";
         a.rel = "noopener noreferrer";
         mark(a, s);
-      } else mark(b, s);
+      } else tagText(b,s,mark);
     }
     if (text.length > 65 || text.split("\n").length > 7) {
       let toggle = btn(parent, "展开", () => {
@@ -365,6 +459,20 @@
       window.getSelection()?.removeAllRanges();
       edit(n,a,offset);
     };
+    if(narrow.matches){
+      let lastTap;
+      a.addEventListener("touchend",event=>{
+        if(event.touches.length || activeCard || selected.size || root.classList.contains("writing")
+            || !event.target.closest(".body") || event.target.closest("article")!==a)return;
+        const {clientX,clientY}=event.changedTouches[0],now=performance.now();
+        if(lastTap && now-lastTap.time<340 && Math.hypot(clientX-lastTap.x,clientY-lastTap.y)<22){
+          if(event.cancelable)event.preventDefault();
+          lastTap=null;
+          a.ondblclick({target:event.target,clientX,clientY});
+        }else lastTap={time:now,x:clientX,y:clientY};
+      },{passive:false});
+      a.addEventListener("touchmove",()=>{lastTap=null},{passive:true});
+    }
     if (!nested) {
       let check = el(h, "input");
       check.type = "checkbox";
@@ -397,7 +505,7 @@
           $("tag").value = t;
           mode = "all";
           render();
-          $("query").scrollIntoView({block:"center"});
+          root.scrollIntoView({block:"start"});
         },
         "chip",
       );
@@ -569,20 +677,26 @@
       if(f?.type.startsWith("image/")){e.preventDefault();picture(f,replacePhoto)}
     };
     const saved=document.createDocumentFragment();
-    while(a.firstChild)saved.append(a.firstChild);
-    a.append(form);
-    a.classList.add("editing");
+    const originY=scrollY, originTop=a.getBoundingClientRect().top;
+    const panel=narrow.matches?focusNote(form,fields,n,offset):null;
+    if(!panel){
+      while(a.firstChild)saved.append(a.firstChild);
+      a.append(form);
+      a.classList.add("editing");
+    }
     const locked=[];
-    for(let node=a;node!==root;node=node.parentElement)
+    for(let node=panel?.shell||a;node!==root;node=node.parentElement)
       for(const peer of node.parentElement.children)
         if(peer!==node && !peer.inert && peer!==$("msg")){
           locked.push(peer);peer.inert=true;
         }
+    if(!panel){
     area.oninput=()=>fit(area); fit(area);
     observeWidth(area);
     if(area.getBoundingClientRect().bottom<80 || area.getBoundingClientRect().top>innerHeight-60) area.scrollIntoView({block:"center"});
     area.focus({preventScroll:true});
     area.setSelectionRange(offset,offset);
+    }
     function warn(e){e.preventDefault();e.returnValue=""}
     window.addEventListener("beforeunload",warn);
     function close(){
@@ -590,19 +704,25 @@
       for(const peer of locked)peer.inert=false;
       fitObserver.unobserve(area);
       activeCard=null;
+      if(panel){panel.remove();scrollTo(0,originY);return}
       a.classList.remove("editing");
       a.replaceChildren(saved);
     }
-    cancel.onclick=()=>{if(!busy&&!photoBusy)close()};
+    cancel.onclick=()=>{
+      if(busy||photoBusy)return;
+      if(panel && (area.value!==n.text || input.value!==panel.extras.join(" ") || photo!==null)
+          && !confirm("放弃这次修改？"))return;
+      close();
+    };
     save.onclick=()=>mutate(async()=>{
       if(!area.value.trim())return notify("请先输入正文");
       const original=inline(n.text), now=inline(area.value);
-      const updated=unique([...split(input.value).filter(t=>!original.includes(t)||now.includes(t)),
+      const updated=panel?unique([...split(input.value),...now.filter(t=>!original.includes(t)||n.tags.includes(t))]):unique([...split(input.value).filter(t=>!original.includes(t)||now.includes(t)),
         ...now.filter(t=>!original.includes(t))]);
       form.inert=true;
       try{
         await api("write",{...meta(n),text:area.value,tags:updated,photo});
-        const top=a.getBoundingClientRect().top;
+        const top=panel?originTop:a.getBoundingClientRect().top;
         close();
         await load();
         const card=feed.querySelector('[data-note="'+n.id+'"]');
@@ -811,17 +931,6 @@
     root.querySelector(".q-stream").inert=open;
     if(open) $("drawer-close").focus({preventScroll:true});
   }
-  const navigation=document.querySelector(".topbar .global-primary-nav");
-  const anchor=document.createComment("journal navigation");
-  if(navigation){
-    navigation.before(anchor);
-    const placeNavigation=()=>{
-      if(narrow.matches)$("drawer-open").after(navigation);
-      else anchor.after(navigation);
-    };
-    placeNavigation();
-    narrow.addEventListener("change",placeNavigation);
-  }
   $("drawer-open").onclick=()=>drawer(true);
   $("drawer-close").onclick=$("veil").onclick=()=>drawer(false);
   for(const id of ["stars","all"]) $(id).addEventListener("click",()=>drawer(false));
@@ -933,6 +1042,8 @@
   function viewport(){
     const v=window.visualViewport;
     root.style.setProperty("--keyboard",Math.max(0,innerHeight-(v?.height||innerHeight)-(v?.offsetTop||0))+"px");
+    root.style.setProperty("--view-top",(v?.offsetTop||0)+"px");
+    root.classList.toggle("keyboard-open",!!v && innerHeight-v.height>100);
     root.style.setProperty("--screen",(v?.height||innerHeight)+"px");
   }
   viewport();

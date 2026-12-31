@@ -228,11 +228,62 @@
  #journal #viewer button{position:absolute;top:calc(12px + var(--top));right:12px;z-index:1;font-size:24px;width:46px;color:white;background:#30383c;border:none}
 }
 
-@media(max-width:820px){
- #journal .bar .global-primary-nav{width:auto;padding:0;box-shadow:none;border:0;background:none;backdrop-filter:none}
- #journal .bar .global-primary-nav a:not([href="/"]){display:none}
- #journal .bar .global-primary-nav a[href="/"]{display:grid;place-items:center;width:42px;height:42px;min-width:42px;padding:0;font-size:14px;font-weight:500;color:var(--mint);background:none;box-shadow:none}
- #journal #journal-title{flex:1;max-width:calc(100% - 138px)}
-}
 
 @media(max-width:820px){#journal #compose-actions{justify-content:flex-end}}
+
+#journal .journal-tag{color:#5978d1}
+#journal.night .journal-tag{color:#9fb8ff}
+@media(max-width:820px){
+ #journal .bar{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;padding-inline:10px}
+ #journal .bar button{display:grid;place-items:center;padding:0}
+ #journal #journal-title{max-width:100%;display:block;width:100%;text-align:center;padding:0 5px}
+ #journal .q-stream{padding-inline:11px}
+ #journal:not(.searching) #count:not(:only-child){margin:0 0 6px;font-size:12px}
+ #journal article{border-color:transparent;border-radius:14px;margin-bottom:10px;box-shadow:0 2px 8px #14293905}
+ #journal article .body{line-height:1.72;touch-action:manipulation}
+ #journal article .row:empty{display:none}
+ #journal article .chip{font-size:14px;background:transparent;border:0;color:#5978d1;padding:2px 0}
+ #journal.night article .chip{color:#9fb8ff}
+ #journal article time{font-size:13px;font-weight:400}
+ #journal.keyboard-open{--safe:0px}
+ #journal #save{border:0;border-radius:24px;background:#239963;color:#fff}
+}
+html:has(.focus-layer),body:has(.focus-layer){overflow:hidden;overscroll-behavior:none}
+#journal .focus-layer{position:fixed;inset:0;z-index:500;background:#18202638;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);overscroll-behavior:none;--pad:clamp(14px,4.8vw,24px)}
+#journal .focus-layer #edit-editor{
+ position:absolute;inset:calc(var(--view-top,0px) + var(--top,0px) + 8px) 0 auto;
+ height:calc(var(--screen,100dvh) - var(--top,0px) - 8px);
+ display:flex;flex-direction:column;overflow:hidden;
+ background:var(--paper,#fff);color:var(--ink,#263239);border-radius:28px 28px 0 0;
+ padding:10px var(--pad) var(--safe,0px);margin:auto;max-width:840px
+}
+#journal .focus-head,#journal .focus-tools,#journal .focus-photo{display:flex;align-items:center;gap:10px;flex:none}
+#journal .focus-head{padding:0 0 10px}
+#journal .focus-head time{font-size:14px;color:var(--dim,#72838c);font-weight:400}
+#journal .focus-layer #edit-cancel{border-radius:50%;height:38px;width:38px;padding:0 0 9px;background:transparent;border:1px solid var(--rule,#eee);color:var(--dim,#667);font-size:24px;line-height:1}
+#journal .focus-layer #edit-labels{width:100%;flex:none;background:transparent;color:#5978d1;border:0;border-bottom:1px solid var(--rule,#eee);padding:6px 0;margin:0 0 8px;font-size:16px}
+#journal.night .focus-layer #edit-labels{color:#9fb8ff}
+#journal .focus-text{position:relative;flex:1 1 auto;min-height:0}
+#journal .focus-text :is(.focus-mirror,#edit-memo){
+ position:absolute;inset:0;width:100%;height:100%;max-height:none;min-height:0;
+ background:transparent;box-shadow:none;border:0;border-radius:0;padding:3px 0 16px;margin:0;
+ font:inherit;font-size:16px;line-height:1.72;letter-spacing:normal;text-align:left;
+ white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;tab-size:4;scrollbar-width:none;overflow:hidden;
+ -webkit-text-size-adjust:100%;overscroll-behavior:contain
+}
+#journal .focus-text .focus-mirror{pointer-events:none;color:inherit}
+#journal .focus-layer #edit-memo{color:transparent;caret-color:var(--mint);overflow:auto;scroll-padding:16px}
+#journal .focus-text.composing .focus-mirror{visibility:hidden}
+#journal .focus-text.composing #edit-memo{color:var(--ink,#263239)}
+#journal .focus-photo #edit-preview{height:48px;max-width:50%;object-fit:contain;margin:0}
+#journal .focus-photo #edit-detach{border:none;color:#c34d4d}
+#journal .focus-tools{padding:7px 0;border-top:1px solid var(--rule,#eee);gap:4px}
+#journal .focus-layer .focus-tools button{display:grid;place-items:center;min-width:40px;height:42px;font-size:22px;border:0;background:transparent;color:inherit;padding:0 6px;line-height:1}
+#journal .focus-tools button[aria-expanded]{font-size:14px}
+#journal .focus-layer #edit-save{margin-left:auto;border-radius:24px;background:#239963;color:white;font-size:24px;min-width:58px;height:38px;font-weight:600}
+#journal:has(.focus-layer) #msg{bottom:calc(var(--keyboard,0px) + 66px)}
+@media(max-height:460px){
+ #journal .focus-layer #edit-editor{padding-top:2px}
+ #journal .focus-head{padding-bottom:2px}
+ #journal .focus-tools{padding:2px 0}
+}
