@@ -341,15 +341,25 @@
         $("batch").textContent = "批量加标签 (" + selected.size + ")";
       };
     }
-    el(
-      h,
-      "time",
-      n.created + (n.changed ? " · 编辑于 " + n.changed : ""),
-      "grow",
-    );
-    btn(h, n.star ? "★ 已收藏" : "☆ 收藏", () =>
-      classify([{ ...meta(n), star: !n.star }]),
-    );
+    const time=el(h,"time",n.created.slice(0,16),"grow");
+    time.title=n.created+(n.changed?" · 编辑于 "+n.changed:"");
+    const star=btn(h,n.star?"★":"☆",()=>classify([{...meta(n),star:!n.star}]),"favorite");
+    star.title=n.star?"取消收藏":"收藏";
+    star.setAttribute("aria-label",star.title);
+    star.setAttribute("aria-pressed",String(n.star));
+    const more=btn(h,"⋯",()=>{
+      if(ops.matches(":popover-open"))return ops.hidePopover();
+      ops.showPopover();
+      const rect=more.getBoundingClientRect();
+      ops.style.left=Math.max(6,rect.right-ops.offsetWidth)+"px";
+      ops.style.top=Math.max(6,rect.bottom+ops.offsetHeight>innerHeight?rect.top-ops.offsetHeight:rect.bottom)+"px";
+    },"actions");
+    more.setAttribute("aria-label","笔记操作");
+    more.setAttribute("aria-expanded","false");
+    const ops=el(h,"div","","note-options");
+    ops.setAttribute("popover","auto");
+    ops.ontoggle=()=>more.setAttribute("aria-expanded",String(ops.matches(":popover-open")));
+    ops.addEventListener("click",()=>ops.hidePopover(),true);
     body(a, n.text);
     if (n.photo) {
       let img = el(a, "img");
@@ -359,7 +369,8 @@
       photoObserver.observe(img);
     }
     let chips = el(a, "div", "", "row");
-    for (let t of n.tags)
+    const written=new Set(inline(n.text));
+    for (let t of n.tags.filter(t=>!written.has(t)))
       btn(
         chips,
         "#" + t,
@@ -371,7 +382,7 @@
         },
         "chip",
       );
-    let ops = el(a, "div", "", "row ops");
+
     btn(ops, "编辑", () => edit(n,a));
     btn(ops, "复制", async () => {
       try {
@@ -501,7 +512,7 @@
 
     image = null;
     memo.value = labels.value = pending = "";
-    $("status").textContent = "新记录";
+    fit(memo);
     $("cancel").hidden = true;
     $("suggest").replaceChildren();
     showImage();
@@ -516,9 +527,9 @@
       elem.id="edit-"+elem.id;
     }
     const {memo:area,labels:input,cancel,save,attach,file,detach,preview}=fields;
-    fields.status.textContent="编辑笔记";
+
     fields.suggest.replaceChildren();
-    form.lastElementChild.textContent="Ctrl + Enter 保存 · Esc 取消";
+
     let photo=null;
     area.value=n.text;
     input.value=n.tags.join(" ");
@@ -549,11 +560,8 @@
         if(peer!==node && !peer.inert && peer!==$("msg")){
           locked.push(peer);peer.inert=true;
         }
-    function resize(){
-      area.style.height="auto";
-      area.style.height=area.scrollHeight+4+"px";
-    }
-    area.oninput=resize; resize();
+    area.oninput=()=>fit(area); fit(area);
+    observeWidth(area);
     if(area.getBoundingClientRect().bottom<80 || area.getBoundingClientRect().top>innerHeight-60) area.scrollIntoView({block:"center"});
     area.focus({preventScroll:true});
     area.setSelectionRange(0,0);
@@ -562,6 +570,7 @@
     function close(){
       window.removeEventListener("beforeunload",warn);
       for(const peer of locked)peer.inert=false;
+      fitObserver.unobserve(area);
       activeCard=null;
       a.classList.remove("editing");
       a.replaceChildren(saved);
@@ -593,6 +602,7 @@
     if (!busy && !photoBusy) clearEditor();
   };
   function changed() {
+    fit(memo);
     pending = "";
     draft();
     let box = $("suggest");
@@ -746,6 +756,22 @@
       showImage();
     }
   } catch {}
-  if (innerWidth > 760) memo.focus();
+  function fit(field){
+    field.style.height="0px";
+    field.style.height=field.scrollHeight+2+"px";
+  }
+  const widths=new WeakMap();
+  const fitObserver=new ResizeObserver(entries=>{
+    for(const {target,contentRect} of entries){
+      if(widths.get(target)!==contentRect.width){
+        widths.set(target,contentRect.width);
+        fit(target);
+      }
+    }
+  });
+  function observeWidth(field){fitObserver.observe(field)}
+  observeWidth(memo);
+  fit(memo);
+  if (innerWidth > 760) memo.focus({preventScroll:true});
   load();
 })();
