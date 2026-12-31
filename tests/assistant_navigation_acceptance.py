@@ -100,7 +100,11 @@ with tempfile.TemporaryDirectory() as tmp:
             page.tap('#memo')
             page.fill('#memo','离线记录 #笔记')
             page.tap('#expand')
-            page.tap('#collapse')
+            page.tap('#expand')
+            assert page.locator('#collapse').count()==0
+            page.tap('#feed .body')
+            assert not page.locator('#compose-actions').is_visible()
+            assert page.evaluate("document.activeElement.id !== 'memo'")
             assert page.input_value('#memo')=='离线记录 #笔记'
             page.tap('#memo')
             page.evaluate("navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).then(()=>true)")
