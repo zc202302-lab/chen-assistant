@@ -65,6 +65,24 @@ def run(path, key, action, data):
                 """CREATE TABLE IF NOT EXISTS journal(
                 id INTEGER PRIMARY KEY, rev INTEGER DEFAULT 0, changed TEXT, photo BLOB)"""
             )
+            if action in ("page", "tag_pin", "classify"):
+                con.execute("CREATE TABLE IF NOT EXISTS journal_tags(id INTEGER PRIMARY KEY, pins BLOB)")
+                saved = con.execute("SELECT pins FROM journal_tags WHERE id=1").fetchone()
+                pins = json.loads(decode(saved[0])) if saved else []
+
+                def persist(values):
+                    con.execute("INSERT OR REPLACE INTO journal_tags VALUES(1,?)",
+                                (encode(json.dumps(list(dict.fromkeys(values)))),))
+
+            if action == "tag_pin":
+                tag = data.get("tag")
+                if not valid(dict(id=0, tags=[tag], star=False)) or type(data.get("active")) is not bool:
+                    return dict(error=400)
+                pins = [t for t in pins if t != tag]
+                if data["active"]:
+                    pins.insert(0, tag)
+                persist(pins)
+                return dict(pins=pins)
             if action == "page":
                 before = data.get("before")
                 if type(before) != int or not 0 < before < 2**63:
@@ -79,7 +97,7 @@ def run(path, key, action, data):
                 items, size = [], 0
                 for i, b, c, t, p, v, u, h in rows:
                     if len(items) == 50 or size > 1500000:
-                        return dict(items=items, older=items[-1]["id"])
+                        return dict(items=items, pins=pins, older=items[-1]["id"])
                     size += len(b)
                     items.append(
                         dict(
@@ -93,7 +111,7 @@ def run(path, key, action, data):
                             photo=bool(h),
                         )
                     )
-                return dict(items=items, older=None)
+                return dict(items=items, pins=pins, older=None)
             if action == "classify":
                 changes = data.get("changes")
                 if not isinstance(changes, list) or not 0 < len(changes) <= 5000:
@@ -103,6 +121,13 @@ def run(path, key, action, data):
                         return dict(error=400)
                     if not current(con, row):
                         return dict(error=409)
+                if "rename" in data:
+                    pair = data["rename"]
+                    if not valid(dict(id=0, tags=pair, star=False)) or len(pair) != 2:
+                        return dict(error=400)
+                    old, new = pair
+                    persist([new + t[len(old):] if t == old or t.startswith(old + "/")
+                             else t for t in pins])
                 for row in changes:
                     update_meta(con, encode, row)
                 return dict(ok=True)

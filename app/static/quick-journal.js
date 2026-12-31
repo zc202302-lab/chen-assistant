@@ -25,7 +25,7 @@
     uid = () => crypto.randomUUID().replaceAll("-", "");
   let notes = [],
     mode = "all",
-    editing = null,
+    activeCard = null, pins = [],
     image = null,
     limit = 20,
     selected = new Set(),
@@ -87,6 +87,7 @@
         let page = await api("page", {
           before: Math.min(before, Number.MAX_SAFE_INTEGER),
         });
+        pins = page.pins || [];
         for (let n of page.items) {
           n.tags ??= inline(n.text);
           items.push(n);
@@ -112,7 +113,7 @@
       n.paths = unique(n.tags.flatMap(paths));
       for (let t of n.paths) counts.set(t, (counts.get(t) || 0) + 1);
     }
-    tags = [...counts.keys()].sort((a, b) => a.localeCompare(b, "zh"));
+    tags = [...counts.keys()].sort((a, b) => a.localeCompare(b, "zh", {numeric:true}));
     for (let id of ["tag", "exclude"]) {
       let box = $(id),
         v = box.value;
@@ -126,6 +127,63 @@
     }
     render();
   }
+  const expanded = new Set();
+  const narrow = matchMedia("(max-width:820px)");
+  $("tag-directory").open = !narrow.matches;
+  narrow.addEventListener("change",()=>{ $("tag-directory").open = !narrow.matches; });
+  function directory() {
+    const current = $("tag").value, pinned = $("pin-list"), tree = $("tag-list");
+    const counts = new Map(), children = new Map();
+    for (const n of notes) for (const t of n.paths.length ? n.paths : ["*"])
+      counts.set(t,(counts.get(t)||0)+1);
+    for (const t of tags) {
+      const parent = t.includes("/") ? t.slice(0,t.lastIndexOf("/")) : "";
+      if (!children.has(parent)) children.set(parent,[]);
+      children.get(parent).push(t);
+    }
+    pinned.replaceChildren(); tree.replaceChildren();
+    function line(box,t,depth=0) {
+      const row = el(box,"div","","tagline"), isPin = pins.includes(t);
+      row.classList.toggle("chosen",current===t);
+      row.style.paddingLeft = Math.min(depth,4)*12+"px";
+      const branch = box===tree && children.has(t);
+      if (branch) {
+        const toggle=btn(row,expanded.has(t)?"⌄":"›",()=>{
+          if (expanded.has(t)) expanded.delete(t); else expanded.add(t);
+          directory();
+        },"branch");
+        toggle.setAttribute("aria-expanded",String(expanded.has(t)));
+        toggle.setAttribute("aria-label","展开或折叠 "+t);
+      } else el(row,"span","#","branch");
+      const label = t==="*"?"无标签":box===tree?t.split("/").pop():t;
+      const choose=btn(row,label,()=>{
+        $("tag").value=current===t?"":t;
+        mode="all";limit=20;
+        if (branch) expanded.add(t);
+        if (t!=="*") for(const parent of paths(t).slice(0,-1)) expanded.add(parent);
+        render();
+        if(innerWidth<=820) $("tag-directory").open=false;
+        if(root.getBoundingClientRect().top<0) root.scrollIntoView({block:"start"});
+      },"tagname");
+      choose.title=t; choose.setAttribute("aria-pressed",String(current===t));
+      el(row,"small",String(counts.get(t)||0));
+      if(t!=="*") {
+        const pin=btn(row,isPin?"★":"☆",()=>mutate(async()=>{
+          pins=(await api("tag_pin",{tag:t,active:!isPin})).pins;
+          directory();
+        }),"pin");
+        pin.title=(isPin?"取消置顶 ":"置顶 ")+t;
+        pin.setAttribute("aria-label",pin.title);
+      }
+      if(branch && expanded.has(t)) for(const child of children.get(t)) line(box,child,depth+1);
+    }
+    el(pinned,"h3","置顶标签");
+    for (const t of pins) if(counts.has(t)) line(pinned,t);
+    if(pinned.childElementCount===1) el(pinned,"small","点击标签旁的 ☆ 置顶");
+    el(tree,"h3","全部标签");
+    for(const t of children.get("")||[]) line(tree,t);
+    line(tree,"*");
+  }
   function hash(s) {
     let v = 0;
     for (let c of s) v = (Math.imul(31, v) + c.charCodeAt(0)) | 0;
@@ -134,6 +192,8 @@
   const words = () =>
     $("query").value.toLowerCase().split(/\s+/).filter(Boolean);
   function render() {
+    if(activeCard) return;
+    directory();
     const q = words(),
       tag = $("tag").value,
       ex = $("exclude").value,
@@ -141,7 +201,7 @@
       date = today(),
       days = +$("days").value;
     for (let id of ["all", "stars", "daily"])
-      $(id).classList.toggle("on", mode === id);
+      $(id).classList.toggle("on", mode === id && !(tag && id==="all"));
     $("review").hidden = mode !== "daily";
     let list = notes.filter((n) => {
       let d = n.created.slice(0, 10),
@@ -191,6 +251,7 @@
       : mode === "daily"
         ? "当前范围没有往日记录"
         : "暂无匹配记录";
+    if(tag) $("count").textContent=(tag==="*"?"无标签":"#"+tag)+" · "+$("count").textContent;
     photoObserver.disconnect();
     feed.replaceChildren();
     for (let n of list.slice(0, limit)) card(feed, n);
@@ -264,6 +325,12 @@
   function card(p, n, nested = false) {
     let a = el(p, "article"),
       h = el(a, "div", "", "row");
+    a.dataset.note=String(n.id);
+    a.ondblclick = (event) => {
+      if(event.target.closest("article")!==a || event.target.closest("button,a,img,input,textarea,select,label")) return;
+      window.getSelection()?.removeAllRanges();
+      edit(n,a);
+    };
     if (!nested) {
       let check = el(h, "input");
       check.type = "checkbox";
@@ -305,7 +372,7 @@
         "chip",
       );
     let ops = el(a, "div", "", "row ops");
-    btn(ops, "编辑", () => edit(n));
+    btn(ops, "编辑", () => edit(n,a));
     btn(ops, "复制", async () => {
       try {
         await navigator.clipboard.writeText(n.text);
@@ -331,7 +398,7 @@
       if (confirm("永久删除这条随手记及图片？"))
         mutate(async () => {
           await api("remove", meta(n));
-          if (editing?.id === n.id) clearEditor();
+
           await load();
         });
     });
@@ -369,11 +436,11 @@
       busy = false;
     }
   }
-  function classify(changes) {
+  function classify(changes, rename) {
     if (!ready) return notify("请先重新读取");
     if (!changes.length) return notify("请先选择记录");
     mutate(async () => {
-      await api("classify", { changes });
+      await api("classify", { changes, rename });
       await load();
     });
   }
@@ -395,7 +462,7 @@
               x === t || x.startsWith(t + "/") ? name + x.slice(t.length) : x,
             ),
           ),
-        })),
+        })), [t,name],
       );
   };
   $("batch").onclick = () => {
@@ -413,7 +480,7 @@
   let draftKey = "journal-" + root.dataset.key.slice(-12),
     pending = "";
   function draft() {
-    if (editing) return;
+
     try {
       sessionStorage.setItem(
         draftKey,
@@ -428,10 +495,10 @@
     $("preview").hidden = !src;
     if (src) $("preview").src = src;
     else $("preview").removeAttribute("src");
-    $("detach").hidden = !src && !(image === null && editing?.photo);
+    $("detach").hidden = !src;
   }
   function clearEditor() {
-    editing = null;
+
     image = null;
     memo.value = labels.value = pending = "";
     $("status").textContent = "新记录";
@@ -440,22 +507,87 @@
     showImage();
     draft();
   }
-  function edit(n) {
-    if (busy || photoBusy) return;
-    if (
-      (editing || memo.value || labels.value || image) &&
-      !confirm("放弃当前输入并编辑这条记录？")
-    )
-      return;
-    clearEditor();
-    editing = n;
-    memo.value = n.text;
-    labels.value = n.tags.join(" ");
-    $("status").textContent = "编辑记录 · 可直接修改标签，原文保留";
-    $("cancel").hidden = false;
-    showImage();
-    memo.focus();
-    root.scrollIntoView();
+  function edit(n,a) {
+    if (busy || loading || photoBusy || activeCard) return;
+    activeCard=a;
+    const form=$("editor").cloneNode(true), fields={};
+    for(const elem of [form,...form.querySelectorAll("[id]")]){
+      fields[elem.id]=elem;
+      elem.id="edit-"+elem.id;
+    }
+    const {memo:area,labels:input,cancel,save,attach,file,detach,preview}=fields;
+    fields.status.textContent="编辑笔记";
+    fields.suggest.replaceChildren();
+    form.lastElementChild.textContent="Ctrl + Enter 保存 · Esc 取消";
+    let photo=null;
+    area.value=n.text;
+    input.value=n.tags.join(" ");
+    cancel.hidden=false;
+    save.textContent="保存修改";
+    preview.hidden=true;preview.removeAttribute("src");
+    detach.hidden=!n.photo;
+    const previous=a.querySelector(":scope > img");
+    if(previous?.src){preview.src=previous.src;preview.hidden=false}
+    function replacePhoto(s) {
+      photo=s; preview.hidden=detach.hidden=!s;
+      if(s)preview.src=s;else preview.removeAttribute("src");
+    }
+    attach.onclick=()=>file.click();
+    detach.onclick=()=>replacePhoto("");
+    file.onchange=()=>picture(file.files[0],replacePhoto);
+    area.onpaste=e=>{
+      const f=e.clipboardData.files[0];
+      if(f?.type.startsWith("image/")){e.preventDefault();picture(f,replacePhoto)}
+    };
+    const saved=document.createDocumentFragment();
+    while(a.firstChild)saved.append(a.firstChild);
+    a.append(form);
+    a.classList.add("editing");
+    const locked=[];
+    for(let node=a;node!==root;node=node.parentElement)
+      for(const peer of node.parentElement.children)
+        if(peer!==node && !peer.inert && peer!==$("msg")){
+          locked.push(peer);peer.inert=true;
+        }
+    function resize(){
+      area.style.height="auto";
+      area.style.height=area.scrollHeight+4+"px";
+    }
+    area.oninput=resize; resize();
+    if(area.getBoundingClientRect().bottom<80 || area.getBoundingClientRect().top>innerHeight-60) area.scrollIntoView({block:"center"});
+    area.focus({preventScroll:true});
+    area.setSelectionRange(0,0);
+    function warn(e){e.preventDefault();e.returnValue=""}
+    window.addEventListener("beforeunload",warn);
+    function close(){
+      window.removeEventListener("beforeunload",warn);
+      for(const peer of locked)peer.inert=false;
+      activeCard=null;
+      a.classList.remove("editing");
+      a.replaceChildren(saved);
+    }
+    cancel.onclick=()=>{if(!busy&&!photoBusy)close()};
+    save.onclick=()=>mutate(async()=>{
+      if(!area.value.trim())return notify("请先输入正文");
+      const original=inline(n.text), now=inline(area.value);
+      const updated=unique([...split(input.value).filter(t=>!original.includes(t)||now.includes(t)),
+        ...now.filter(t=>!original.includes(t))]);
+      form.inert=true;
+      try{
+        await api("write",{...meta(n),text:area.value,tags:updated,photo});
+        const top=a.getBoundingClientRect().top;
+        close();
+        await load();
+        const card=feed.querySelector('[data-note="'+n.id+'"]');
+        if(card) window.scrollBy(0,card.getBoundingClientRect().top-top);
+        notify("已保存");
+      }finally{form.inert=false}
+    });
+    form.onkeydown=e=>{
+      if(e.isComposing)return;
+      if(e.key==="Escape"){e.preventDefault();cancel.click()}
+      if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();save.click()}
+    };
   }
   $("cancel").onclick = () => {
     if (!busy && !photoBusy) clearEditor();
@@ -491,7 +623,7 @@
     showImage();
     changed();
   };
-  async function picture(file) {
+  async function picture(file, accept) {
     if (!file || busy || photoBusy) return;
     photoBusy = true;
     try {
@@ -509,6 +641,7 @@
       let s = c.toDataURL("image/jpeg", 0.82);
       if (s.length > 950000) s = c.toDataURL("image/jpeg", 0.45);
       if (s.length > 950000) throw Error();
+      if(accept) return accept(s);
       image = s;
       showImage();
       changed();
@@ -530,7 +663,7 @@
   $("save").onclick = () =>
     mutate(async () => {
       if (!memo.value.trim()) return notify("请先输入正文");
-      let old = editing ? inline(editing.text) : [],
+      let old = [],
         t = unique([
           ...split(labels.value),
           ...inline(memo.value).filter((x) => !old.includes(x)),
@@ -538,7 +671,7 @@
       pending ||= uid();
       draft();
       let payload = {
-        ...(editing ? meta(editing) : { id: 0, star: false }),
+        id: 0, star: false,
         uid: pending,
         text: memo.value,
         tags: t,
@@ -557,7 +690,7 @@
       }
     });
   root.addEventListener("keydown", (e) => {
-    if (e.isComposing) return;
+    if (activeCard || e.isComposing) return;
     if (
       (e.ctrlKey || e.metaKey) &&
       e.key === "Enter" &&
@@ -580,6 +713,7 @@
   $("retry").onclick = load;
   for (let id of ["all", "daily", "stars"])
     $(id).onclick = () => {
+      if(id==="all") $("tag").value="";
       mode = id;
       limit = 20;
       render();
@@ -603,7 +737,7 @@
     render();
   };
   new IntersectionObserver((es) => {
-    if (es[0].isIntersecting && !$("more").hidden) $("more").click();
+    if (!activeCard && es[0].isIntersecting && !$("more").hidden) $("more").click();
   }).observe($("more"));
   try {
     let d = JSON.parse(sessionStorage.getItem(draftKey));

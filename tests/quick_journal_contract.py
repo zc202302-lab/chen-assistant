@@ -30,6 +30,9 @@ def test_journal():
 
         for i in range(52):
             call("save", uid=str(i), text="旧记录" + str(i))
+        assert call("tag_pin", tag="项目/置顶", active=True)["pins"] == ["项目/置顶"]
+        assert call("page", before=999)["pins"] == ["项目/置顶"]
+        assert call("tag_pin", tag="项目/置顶", active=False)["pins"] == []
         page = call("page", before=2**63 - 1)
         assert len(page["items"]) == 50
         assert len(call("page", before=page["older"])["items"]) == 2

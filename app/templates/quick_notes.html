@@ -1,15 +1,21 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/quick-journal.css?v=1826">
+<link rel="stylesheet" href="/static/quick-journal.css?v=1827">
 <div id="journal" data-key="{{ csrf|e }}" data-before="{{ before }}">
 <aside class="q-side">
 <h1>随手记</h1>
 <div class="q-tabs"><button id="all" class="on">全部记录</button><button id="daily">每日回顾</button><button id="stars">我的收藏</button></div>
 <div class="q-filter">
 <input id="query" type="search" maxlength="256" placeholder="搜索正文或标签" aria-label="搜索">
-<select id="tag" aria-label="按标签筛选"><option value="">全部标签</option></select>
-<details><summary>更多筛选与标签管理</summary><div class="row">
+<select hidden id="tag" aria-label="按标签筛选"><option value="">全部标签</option></select>
+</div>
+<details id="tag-directory" open>
+<summary>标签目录</summary>
+<div id="pin-list"></div><div id="tag-list"></div>
+</details>
+<div class="q-filter q-advanced">
+<details class="filters"><summary>更多筛选与标签管理</summary><div class="row">
 <label>从 <input type="date" id="from"></label><label>至 <input type="date" id="until"></label>
 <select id="kind" aria-label="内容类型"><option value="">全部类型</option><option>图片</option><option>链接</option><option>纯文字</option></select>
 <select id="exclude" aria-label="排除标签"></select>
@@ -34,5 +40,5 @@
 </div>
 <div id="msg" hidden role="alert"></div>
 </div>
-<script src="/static/quick-journal.js?v=1825"></script>
+<script src="/static/quick-journal.js?v=1827"></script>
 {% endblock %}
