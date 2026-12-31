@@ -28,7 +28,7 @@ with tempfile.TemporaryDirectory() as tmp:
     def home(request:Request):
         return templates.TemplateResponse('base.html',{'request':request})
     # Same isolated origin as the shell, with a synthetic journal and no user files.
-    journal_items=[dict(id=1, text="测试记录", tags=["项目/学习"], created="2026-01-02 08:00", rev=1, star=False)]
+    journal_items=[dict(id=1, text="#项目/学习\n测试记录", tags=["项目/学习"], created="2026-01-02 08:00", rev=1, star=False)]
     writes=[]
     @app.get('/quick-notes')
     def journal(request:Request):
@@ -39,6 +39,9 @@ with tempfile.TemporaryDirectory() as tmp:
         body=await request.json()
         if body['action']=='page':
             return {'items':journal_items,'pins':[]}
+        if body['action']=='write' and body['id']==1:
+            journal_items[0].update(text=body['text'],tags=body['tags'])
+            return {'ok':True}
         assert body['action']=='write' and body['id']==0
         writes.append(body['uid'])
         journal_items.insert(0,dict(body,id=len(journal_items)+1,created="2026-01-03 08:00",rev=1))
@@ -85,6 +88,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 page.set_viewport_size({'width':width,'height':844})
                 assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
                 assert not page.locator('#directory').is_visible()
+                assert not page.locator('.bar a[href="/"]').count()
+                title=page.locator('#journal-title').bounding_box()
+                assert abs(title['x']+title['width']/2-width/2)<2
+                assert page.locator('#feed .journal-tag').inner_text()=='#项目/学习'
                 page.tap('#drawer-open')
                 page.wait_for_selector('#tag-list .tagname')
                 page.tap('#drawer-close')
@@ -96,7 +103,20 @@ with tempfile.TemporaryDirectory() as tmp:
             page.tap('#feed .actions')
             page.locator('#feed :popover-open button').first.click()
             page.wait_for_selector('#edit-memo')
+            assert page.locator('.focus-layer').is_visible()
+            assert not page.locator('#edit-labels').is_visible()
+            assert page.locator('.focus-mirror .journal-tag').inner_text()=='#项目/学习'
+            page.set_viewport_size({'width':390,'height':420})
+            page.wait_for_function("document.querySelector('#edit-save').getBoundingClientRect().bottom <= innerHeight")
             page.tap('#edit-cancel')
+            page.set_viewport_size({'width':390,'height':844})
+            page.locator('#feed article .body').dblclick()
+            page.wait_for_selector('.focus-layer #edit-memo')
+            assert page.evaluate("document.activeElement.id==='edit-memo'")
+            page.fill('#edit-memo','#项目/学习\n修改成功')
+            page.tap('#edit-save')
+            page.locator('#feed .body').filter(has_text='修改成功').wait_for()
+            assert journal_items[0]['tags']==['项目/学习']
             page.tap('#memo')
             page.fill('#memo','离线记录 #笔记')
             page.tap('#expand')

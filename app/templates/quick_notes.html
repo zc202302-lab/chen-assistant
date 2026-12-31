@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/quick-journal.css?v=1832">
+<link rel="stylesheet" href="/static/quick-journal.css?v=1833">
 <div id="journal" data-key="{{ csrf|e }}" data-before="{{ before }}">
 <div class="phone bar">
 <button id="drawer-open" aria-label="打开标签" aria-expanded="false">☰</button>
@@ -59,6 +59,6 @@
 <dialog id="install-help"><h2>随手记</h2><p>在 Safari 中点“分享”，选择“添加到主屏幕”。安卓浏览器可在菜单中选择“安装应用”或“添加到主屏幕”。</p><p>首次请联网打开。离线保存的笔记将在联网并打开随手记后同步。清除网站数据会移除未同步记录。</p><button>知道了</button></dialog>
 <div id="msg" hidden role="alert"></div>
 </div>
-<script src="/static/journal-outbox.js?v=1832"></script>
-<script src="/static/quick-journal.js?v=1832"></script>
+<script src="/static/journal-outbox.js?v=1833"></script>
+<script src="/static/quick-journal.js?v=1833"></script>
 {% endblock %}
