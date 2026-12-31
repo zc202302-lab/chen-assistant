@@ -1,19 +1,28 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/quick-journal.css?v=1830">
+<link rel="stylesheet" href="/static/quick-journal.css?v=1831">
 <div id="journal" data-key="{{ csrf|e }}" data-before="{{ before }}">
-<aside class="q-side">
+<div class="phone bar">
+<button id="drawer-open" aria-label="打开标签" aria-expanded="false">☰</button>
+<button id="journal-title" title="返回顶部">全部记录</button>
+<button id="search-open" aria-label="搜索笔记"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+</div>
+<button id="veil" class="phone" aria-label="关闭侧栏" hidden></button>
+<aside class="q-side" id="directory">
+<div class="phone drawer-head"><a href="/">晨的助手</a><button id="theme">跟随系统</button><button id="drawer-close" aria-label="关闭标签">×</button></div>
 <h1>随手记</h1>
 <div class="q-tabs"><button id="all" class="on">全部记录</button><button id="stars">我的收藏</button></div>
 <details id="tag-directory" open>
 <summary>标签目录</summary>
 <div id="pin-list"></div><div id="tag-list"></div>
 </details>
+<a class="phone install" href="/quick-notes?install=1">添加到主屏幕</a>
 </aside>
 <div class="q-stream">
 <div class="journal-tools" role="search" aria-label="搜索笔记">
 <div class="search-line">
+<button class="phone" id="search-back">返回</button>
 <button id="reset" hidden>清除筛选</button>
 <div class="journal-search">
 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
@@ -22,6 +31,7 @@
 <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M3 6h18M6 12h12M10 18h4"/></svg>
 <span id="filter-count" hidden></span></button>
 </div></div>
+<div class="phone" id="recent"></div>
 <div id="filter-panel" hidden>
 <select id="tag" aria-label="按标签筛选"><option value="">全部标签</option></select>
 <select id="exclude" aria-label="排除标签"></select>
@@ -29,6 +39,11 @@
 <label>从 <input type="date" id="from"></label><label>至 <input type="date" id="until"></label>
 </div>
 </div>
+<button id="queue" hidden></button>
+<div class="phone" id="selection" hidden><button id="finish">完成多选</button></div>
+<div id="dock">
+<div class="phone" id="compose-actions"><button id="collapse">收起</button><button id="expand">全屏</button></div>
+<button class="phone" id="camera" aria-label="添加图片">＋</button>
 <div class="box" id="editor">
 <textarea id="memo" rows="1" title="Ctrl + Enter 保存，可直接粘贴图片" placeholder="记下此刻的想法…" aria-label="正文"></textarea>
 <div class="row" id="suggest"></div>
@@ -37,10 +52,14 @@
 <button id="cancel" hidden>取消</button><button class="on" id="save">保存</button></div>
 <img id="preview" hidden alt="待保存图片">
 </div>
+</div>
 <div class="row"><small class="grow" id="count" role="status">正在读取…</small><button id="batch" hidden>批量加标签</button><button hidden id="retry">重新读取</button></div>
 <div id="feed"></div><button id="more" hidden>加载更多</button>
 </div>
+<dialog id="viewer"><button aria-label="关闭图片">×</button><img alt="笔记大图"></dialog>
+<dialog id="install-help"><h2>随手记</h2><p>在 Safari 中点“分享”，选择“添加到主屏幕”。安卓浏览器可在菜单中选择“安装应用”或“添加到主屏幕”。</p><p>首次请联网打开。离线保存的笔记将在联网并打开随手记后同步。清除网站数据会移除未同步记录。</p><button>知道了</button></dialog>
 <div id="msg" hidden role="alert"></div>
 </div>
-<script src="/static/quick-journal.js?v=1830"></script>
+<script src="/static/journal-outbox.js?v=1831"></script>
+<script src="/static/quick-journal.js?v=1831"></script>
 {% endblock %}

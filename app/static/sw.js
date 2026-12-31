@@ -1,5 +1,5 @@
-const CACHE='chen-assistant-v172-shell';
-const ASSETS=['/static/icon-180.png','/static/icon-512.png','/manifest.webmanifest','/static/offline.html','/static/reminders.css','/static/pwa-experience.css','/static/pwa-experience.js'];
+const CACHE='chen-assistant-v1831-shell';
+const ASSETS=['/static/journal-offline.html','/static/journal-offline.js','/static/journal-outbox.js','/static/quick-journal.css','/static/journal.webmanifest','/static/icon-180.png','/static/icon-512.png','/manifest.webmanifest','/static/offline.html','/static/reminders.css','/static/pwa-experience.css','/static/pwa-experience.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)))});
 self.addEventListener('activate',e=>{e.waitUntil(Promise.all([
   caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))),
@@ -12,7 +12,7 @@ self.addEventListener('fetch',e=>{
     e.respondWith(fetch(e.request).then(r=>{const copy=r.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));return r}).catch(()=>caches.match(e.request)));
   }
   else if(e.request.mode==='navigate'){
-    e.respondWith(fetch(e.request).catch(()=>caches.match('/static/offline.html')));
+    e.respondWith(fetch(e.request).catch(()=>caches.match(u.pathname==='/quick-notes'?'/static/journal-offline.html':'/static/offline.html')));
   }
   // Private pages stay network-fresh; no customer data is cached.
 });

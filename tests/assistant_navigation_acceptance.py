@@ -27,6 +27,27 @@ with tempfile.TemporaryDirectory() as tmp:
     @app.get('/')
     def home(request:Request):
         return templates.TemplateResponse('base.html',{'request':request})
+    # Same isolated origin as the shell, with a synthetic journal and no user files.
+    journal_items=[dict(id=1, text="测试记录", tags=["项目/学习"], created="2026-01-02 08:00", rev=1, star=False)]
+    writes=[]
+    @app.get('/quick-notes')
+    def journal(request:Request):
+        return templates.TemplateResponse('quick_notes.html',{'request':request,'csrf':'test-only','before':999})
+    @app.post('/quick-notes')
+    async def journal_data(request:Request):
+        assert request.headers.get('x-csrf-token')=='test-only'
+        body=await request.json()
+        if body['action']=='page':
+            return {'items':journal_items,'pins':[]}
+        assert body['action']=='write' and body['id']==0
+        writes.append(body['uid'])
+        journal_items.insert(0,dict(body,id=len(journal_items)+1,created="2026-01-03 08:00",rev=1))
+        return {'ok':True}
+    @app.get('/sw.js')
+    @app.get('/manifest.webmanifest')
+    def pwa_static(request:Request):
+        from fastapi.responses import FileResponse
+        return FileResponse(ROOT/'app/static'/request.url.path[1:])
     app.mount('/static',StaticFiles(directory=ROOT/'app/static'))
     with socket.socket() as probe:
         probe.bind(('127.0.0.1',0));port=probe.getsockname()[1]
@@ -55,6 +76,51 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert life.is_visible() and life.get_attribute('href')=='/life'
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
                 page.close()
+            ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
+            page=ctx.new_page()
+            page.set_default_timeout(10000)
+            page.goto(f'http://127.0.0.1:{port}/quick-notes')
+            page.wait_for_selector('#feed article')
+            for width in [320,390,768]:
+                page.set_viewport_size({'width':width,'height':844})
+                assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
+                assert not page.locator('#directory').is_visible()
+                page.tap('#drawer-open')
+                page.wait_for_selector('#tag-list .tagname')
+                page.tap('#drawer-close')
+            page.tap('#search-open')
+            page.fill('#query','不存在')
+            assert page.locator('#feed article').count()==0
+            page.tap('#search-back')
+            page.wait_for_selector('#feed article')
+            page.tap('#feed .actions')
+            page.locator('#feed :popover-open button').first.click()
+            page.wait_for_selector('#edit-memo')
+            page.tap('#edit-cancel')
+            page.tap('#memo')
+            page.fill('#memo','离线记录 #笔记')
+            page.tap('#expand')
+            page.tap('#collapse')
+            assert page.input_value('#memo')=='离线记录 #笔记'
+            page.tap('#memo')
+            page.evaluate("navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).then(()=>true)")
+            page.wait_for_function("!!navigator.serviceWorker.controller")
+            ctx.set_offline(True)
+            page.tap('#save')
+            page.wait_for_selector('#queue')
+            assert not writes
+            page.reload()
+            page.wait_for_selector('#offline-journal')
+            page.fill('textarea','离线重开')
+            page.tap('#store')
+            page.get_by_text('已保存到设备').wait_for()
+            ctx.set_offline(False)
+            page.wait_for_selector('#feed article:nth-child(3)')
+            assert len(writes)==len(set(writes))==2
+            page.reload()
+            page.wait_for_selector('#feed article:nth-child(3)')
+            assert len(writes)==2
+            ctx.close()
             browser.close()
     finally:
         server.should_exit=True;thread.join(timeout=10)

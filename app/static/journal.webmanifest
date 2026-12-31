@@ -1,0 +1,23 @@
+{
+  "name": "随手记",
+  "short_name": "随手记",
+  "description": "晨的助手 · 记录想法与整理标签",
+  "start_url": "/quick-notes",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#176958",
+  "icons": [
+    {
+      "src": "/static/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "id": "/quick-notes",
+  "scope": "/quick-notes"
+}
