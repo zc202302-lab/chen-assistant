@@ -298,52 +298,22 @@
     shell.setAttribute("aria-label","编辑笔记");
     shell.append(form);
     const head=el(form,"div","","focus-head");
+    form.prepend(head);
     head.append(cancel);
     cancel.textContent="⌄";
-    cancel.setAttribute("aria-label","退出编辑");
-    el(head,"time",n.created);
+    cancel.setAttribute("aria-label","收起");
+    const expand=btn(head,"全屏",()=>{});
+    expand.id="edit-expand";
+    wireExpand(expand,shell,area);
     const written=new Set(inline(n.text));
     const extras=n.tags.filter(t=>!written.has(t));
     input.value=extras.join(" ");
     input.hidden=!extras.length;
-    input.placeholder="额外标签，空格分隔";
-    input.setAttribute("aria-label","额外标签");
-    form.append(input);
-    const field=el(form,"div","","focus-text");
-    field.append(area);
-    area.removeAttribute("style");
-    area.placeholder="写下想法…";
-    area.spellcheck=false;
-    const photoRow=el(form,"div","","focus-photo");
-    photoRow.append(preview,detach);
-    const tools=el(form,"div","","focus-tools");
-    function tool(label,name,fn){
-      const button=btn(tools,label,fn);
-      button.setAttribute("aria-label",name);
-      button.title=name;
-      button.onmousedown=e=>e.preventDefault();
-      return button;
-    }
-    function insert(value){
-      area.setRangeText(value,area.selectionStart,area.selectionEnd,"end");
-      area.focus({preventScroll:true});
-
-    }
-    tool("#","插入标签",()=>insert(area.selectionStart && !/\s/.test(area.value[area.selectionStart-1])?" #":"#"));
-    attach.setAttribute("aria-label","添加图片");
-    attach.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg>';
-    tools.append(attach,file);
-    const extra=tool("标签","编辑额外标签",()=>{
-      input.hidden=!input.hidden;
-      extra.setAttribute("aria-expanded",String(!input.hidden));
-      (input.hidden?area:input).focus({preventScroll:true});
-    });
-    extra.className="extra-tags";
-    extra.setAttribute("aria-expanded",String(!input.hidden));
-    tools.append(save);
-    save.textContent="✓";
+    input.classList.toggle("tags-open",!!extras.length);
+    input.setAttribute("aria-label","标签");
+    save.textContent="保存";
     save.setAttribute("aria-label","保存修改");
-    for(const child of [...form.children])if(child.classList.contains("row")) child.remove();
+    area.removeAttribute("style");
     area.focus({preventScroll:true});
     area.setSelectionRange(offset,offset);
     if(tapY!=null&&getSelection().rangeCount){
@@ -366,7 +336,7 @@
     function hide(p,t){el(p,"span",t).hidden=true}
     // Keep source characters in Range.toString() for double-tap offsets.
     const lines=text.split("\n");
-    let markerWidth="1.6em";
+    let markerWidth="1.22em";
     lines.forEach((line,i)=>{
       if(i)hide(b,"\n");
       const m=line.match(/^([ \t]*)(#{1,2}|>|•|☐|☑|\d{1,8}[.．、])(?: |(?<=、))/);
@@ -382,8 +352,10 @@
         block.classList.add(title?"note-h"+token.length:token===">"?"note-quote":"note-item");
         block.style.marginInlineStart=Math.min(16,m[1].length)*.55+"em";
         block.style.setProperty("--indent",block.style.marginInlineStart);
-        if(token.length>2)block.style.setProperty("--marker",(token.length*.7+.6)+"em");
-        if(/^\d/.test(token))markerWidth=block.style.getPropertyValue("--marker")||"1.6em";
+        if(/^\d/.test(token)){
+          markerWidth=(1.22+(token.length-2)*.6+(/[、．]/.test(token)?.6:0))+"em";
+          block.style.setProperty("--marker",markerWidth);
+        }else if(token==="•")block.style.setProperty("--marker",".84em");
         hide(block,m[1]);
         if(title||token===">")hide(block,token+" ");
         else el(block,"span",m[0].slice(m[1].length),"note-marker");
@@ -669,6 +641,7 @@
     showImage();
     draft();
   }
+  const editDrafts=new Map();
   function edit(n,a,offset=0,tapY) {
     if (busy || loading || photoBusy || activeCard) return;
     activeCard=a;
@@ -702,45 +675,47 @@
       const f=e.clipboardData.files[0];
       if(f?.type.startsWith("image/")){e.preventDefault();picture(f,replacePhoto)}
     };
-    const saved=document.createDocumentFragment();
+
     const originY=scrollY, originTop=a.getBoundingClientRect().top;
     const panel=focusNote(form,fields,n,offset,tapY);
-    if(!panel){
-      const bodyTop=a.querySelector(".body")?.getBoundingClientRect().top;
-      if(bodyTop!=null) form.style.paddingTop=Math.max(0,bodyTop-a.firstElementChild.getBoundingClientRect().top)+"px";
-      while(a.firstChild)saved.append(a.firstChild);
-      a.append(form);
-      a.classList.add("editing");
+    const draftId=n.id+":"+n.rev;
+    const prior=editDrafts.get(draftId)||recall("edit:"+draftId,null);
+    if(prior){
+      area.value=prior.text;
+      input.value=prior.labels;
+      if(prior.photo!==null)replacePhoto(prior.photo);
+      area.setSelectionRange(Math.min(prior.pos,area.value.length));
     }
     formatting(area,form);
+    tagHints(area,input,fields.suggest,form);
+    panel.shell.addEventListener("click",e=>{if(e.target===panel.shell)cancel.click()});
+    let touchY=null;
+    panel.shell.addEventListener("touchstart",e=>{touchY=e.target===panel.shell?e.touches[0].clientY:null},{passive:true});
+    panel.shell.addEventListener("touchmove",e=>{
+      if(touchY!==null&&Math.abs(e.touches[0].clientY-touchY)>12){touchY=null;cancel.click()}
+    },{passive:true});
     const locked=[];
     for(let node=panel?.shell||a;node!==root;node=node.parentElement)
       for(const peer of node.parentElement.children)
         if(peer!==node && !peer.inert && peer!==$("msg")){
           locked.push(peer);peer.inert=true;
         }
-    if(!panel){
-    area.oninput=()=>fit(area); fit(area);
-    observeWidth(area);
-    if(area.getBoundingClientRect().bottom<80 || area.getBoundingClientRect().top>innerHeight-60) area.scrollIntoView({block:"nearest"});
-    area.focus({preventScroll:true});
-    area.setSelectionRange(offset,offset);
-    }
     function warn(e){e.preventDefault();e.returnValue=""}
     window.addEventListener("beforeunload",warn);
     function close(){
+      area.hideHints?.();
       window.removeEventListener("beforeunload",warn);
       for(const peer of locked)peer.inert=false;
       fitObserver.unobserve(area);
       activeCard=null;
-      if(panel){panel.remove();scrollTo(0,originY);return}
-      a.classList.remove("editing");
-      a.replaceChildren(saved);
+      panel.remove();scrollTo(0,originY);
     }
     cancel.onclick=()=>{
       if(busy||photoBusy)return;
-      if(panel && (area.value!==n.text || input.value!==panel.extras.join(" ") || photo!==null)
-          && !confirm("放弃这次修改？"))return;
+      if(area.value!==n.text||input.value!==panel.extras.join(" ")||photo!==null){
+        editDrafts.set(draftId,{text:area.value,labels:input.value,photo,pos:area.selectionStart});
+      }else editDrafts.delete(draftId);
+      remember("edit:"+draftId,editDrafts.get(draftId)||null);
       close();
     };
     save.onclick=()=>mutate(async()=>{
@@ -751,7 +726,9 @@
       form.inert=true;
       try{
         await api("write",{...meta(n),text:area.value,tags:updated,photo});
-        const top=panel?originTop:a.getBoundingClientRect().top;
+        editDrafts.delete(draftId);
+        remember("edit:"+draftId,null);
+        const top=originTop;
         close();
         await load();
         const card=feed.querySelector('[data-note="'+n.id+'"]');
@@ -771,28 +748,87 @@
     fit(memo);
     pending = "";
     draft();
-    let box = $("suggest");
-    box.replaceChildren();
-    let m = memo.value
-      .slice(0, memo.selectionStart)
-      .match(/(?:^|\s)#([^\s#]*)$/);
-    if (m)
-      for (let t of tags
-        .filter((x) => x.toLowerCase().includes(m[1].toLowerCase()))
-        .slice(0, 7))
-        btn(
-          box,
-          "#" + t,
-          () => {
-            let i = memo.selectionStart;
-            memo.setRangeText(t + " ", i - m[1].length, i, "end");
-            memo.focus();
-            changed();
-          },
-          "chip",
-        );
   }
+
+  function tagHints(area,input,box,form){
+    form.append(box);
+    box.className="tag-hints";
+    box.setAttribute("popover","manual");
+    box.setAttribute("aria-label","已有标签");
+    let owner,composing=false;
+    function hide(){
+      if(box.matches(":popover-open"))box.hidePopover();
+      box.replaceChildren();
+    }
+    function place(){
+      if(!box.matches(":popover-open")||!owner)return;
+      const v=window.visualViewport,top=(v?.offsetTop||0)+8,bottom=top+(v?.height||innerHeight)-16;
+      const sel=getSelection(),r=owner===area&&sel.rangeCount?sel.getRangeAt(0).getBoundingClientRect():owner.getBoundingClientRect();
+      const rect=r.height?r:owner.getBoundingClientRect();
+      const above=rect.top-top-5,below=bottom-rect.bottom-5;
+      const up=above>=Math.min(180,below);
+      box.style.maxHeight=Math.max(40,Math.min(245,up?above:below))+"px";
+      box.style.top=(up?Math.max(top,rect.top-box.offsetHeight-5):rect.bottom+5)+"px";
+      box.style.left=Math.max(10,Math.min(innerWidth-box.offsetWidth-10,rect.left-8))+"px";
+    }
+    function update(){
+      const field=document.activeElement;
+      if(composing||!form.isConnected||field!==area&&field!==input)return hide();
+      const pos=field.selectionStart,s=field.value;
+      if(pos!==field.selectionEnd)return hide();
+      const before=s.slice(0,pos);
+      const m=field===area?before.match(/(?:^|\s)#([^\s#]*)$/):before.match(/(?:^|[\s,，])#?([^\s#,，]*)$/);
+      if(!m||field===input&&!m[1]&&!before.endsWith("#"))return hide();
+      const query=m[1].toLowerCase();
+      const from=pos-m[1].length;
+      const suffix=s.slice(pos).match(/^[\p{L}\p{N}_./，！（）-]*/u)[0];
+      const end=pos+suffix.length;
+      const matches=tags.filter(t=>t.toLowerCase().includes(query));
+      const score=t=>{const x=t.toLowerCase();return x===query?0:x.startsWith(query)?1:x.split("/").some(p=>p.startsWith(query))?2:3};
+      if(query)matches.sort((a,b)=>score(a)-score(b));
+      if(!matches.length)return hide();
+      owner=field;box.replaceChildren();
+      for(const tag of matches.slice(0,60)){
+        const choice=btn(box,tag,()=>{
+          hide();
+          if(field.value!==s)return;
+          field.focus({preventScroll:true});
+          const text=tag+(/\s/.test(s[end]||"")?"":" ");
+          if(field===area)area.replaceRich(text,from,end);
+          else{
+            field.setRangeText(text,from,end,"end");
+            field.dispatchEvent(new Event("input",{bubbles:true}));
+          }
+          hide();
+        });
+        choice.type="button";
+        choice.onmousedown=e=>e.preventDefault();
+      }
+      if(!box.matches(":popover-open"))box.showPopover();
+      box.scrollTop=0;place();requestAnimationFrame(place);
+    }
+    for(const field of [area,input]){
+      field.addEventListener("compositionstart",()=>{composing=true;hide()});
+      field.addEventListener("compositionend",()=>{composing=false;queueMicrotask(update)});
+      for(const event of ["input","click"])field.addEventListener(event,update);
+      field.addEventListener("keydown",e=>{
+        if(e.key==="Escape"&&box.matches(":popover-open")){e.stopPropagation();e.preventDefault();hide()}
+      });
+      field.addEventListener("blur",()=>setTimeout(()=>{if(!form.contains(document.activeElement))hide()},160));
+      field.addEventListener("scroll",place);
+    }
+    form.addEventListener("pointerdown",e=>{if(!box.contains(e.target)&&!area.contains(e.target)&&e.target!==input)hide()});
+    box.addEventListener("toggle",()=>{
+      for(const event of ["resize","scroll"]){
+        if(box.matches(":popover-open"))visualViewport?.addEventListener(event,place);
+        else visualViewport?.removeEventListener(event,place);
+      }
+    });
+    area.hideHints=hide;
+  }
+
   memo.oninput = labels.oninput = changed;
+  tagHints(memo,labels,$("suggest"),$("editor"));
   $("attach").onclick = () => $("file").click();
   $("detach").onclick = () => {
     image = "";
@@ -1036,7 +1072,7 @@
     if(!open){
       if($("dock").contains(document.activeElement))document.activeElement.blur();
       root.classList.remove("full");
-      memo.closeTools?.();
+      memo.closeTools?.();memo.hideHints?.();
       $("expand").textContent="全屏";
     }
     root.classList.toggle("writing",open);
@@ -1062,10 +1098,15 @@
       compose(false);
     }
   },{passive:true});
-  $("expand").onclick=()=>{
-    $("expand").textContent=root.classList.toggle("full")?"缩小":"全屏";
-    memo.focus();
-  };
+  function wireExpand(button,host,area){
+    button.onmousedown=e=>e.preventDefault();
+    button.onclick=()=>{
+      button.textContent=host.classList.toggle("full")?"缩小":"全屏";
+      area.focus({preventScroll:true});
+    };
+  }
+  wireExpand($("expand"),root,memo);
+  $("new-fold").onclick=()=>compose(false);
   $("camera").onclick=()=>{compose(true);$("file").click()};
   function viewport(){
     const v=window.visualViewport;
@@ -1323,8 +1364,7 @@
     const bar=document.createElement("div");
     bar.className="note-format";
     bar.hidden=true;
-    const tools=form.querySelector(".focus-tools");
-    if(tools)tools.before(bar);else area.after(bar);
+
     const attach=form.querySelector('[id$="attach"]');
     const toggle=btn(form,"⋯",()=>{
       const open=bar.hidden;
@@ -1340,7 +1380,7 @@
     row.classList.add("note-actions");
     const save=form.querySelector('[id$="save"]');
     const tags=form.querySelector('[id$="labels"]');
-    if(!tools){
+    {
       const hash=btn(row,"#",()=>{
         const a=area.selectionStart,b=area.selectionEnd;
         area.focus({preventScroll:true});
@@ -1352,15 +1392,12 @@
       attach.setAttribute("aria-label","添加图片");
       attach.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg>';
       const editTags=btn(bar,"标签",()=>{
-        tags.classList.toggle("tags-open");
+        tags.hidden=false;
+        tags.classList.add("tags-open");
         if(tags.classList.contains("tags-open"))tags.focus();else area.focus();
         show(false);
       });
       editTags.onmousedown=e=>e.preventDefault();
-    }else{
-      const extra=tools.querySelector(".extra-tags");
-      extra.addEventListener("click",()=>show(false));
-      bar.append(extra);
     }
     save.before(toggle);
     row.append(bar);
@@ -1412,10 +1449,11 @@
       replace(left,end,result,a===b?cursor:left,a===b?cursor:left+result.length);
     }
     for(const [k,name] of Object.entries({B:"加粗",H1:"一级标题",H2:"二级标题","1.":"编号","•":"圆点","→":"增加缩进","←":"减少缩进","☐":"待办或切换完成",">":"引用",S:"删除线"})){
-      const common=k==="B"||k==="1.";
+      const common=k==="B"||k==="1."||k==="•";
       const button=btn(bar,common?k:name,()=>{action(k);show(false)},common?"quick-control":"");
       if(common){
         toggle.before(button);
+        if(k==="•")button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="4" cy="6" r="1.6"/><circle cx="4" cy="12" r="1.6"/><circle cx="4" cy="18" r="1.6"/><path d="M9 6h12M9 12h12M9 18h12" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
         if(k==="1.")button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M2 4h1v5M2 14q3-2 3 1l-3 4h3"/></svg>';
       }
       button.type="button";
