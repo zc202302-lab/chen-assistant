@@ -108,7 +108,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.wait_for_selector('#edit-memo')
             assert page.locator('.focus-layer').is_visible()
             assert not page.locator('#edit-labels').is_visible()
-            assert page.locator('.focus-mirror .journal-tag').inner_text()=='#项目/学习'
+            assert page.locator('#edit-memo .journal-tag').inner_text()=='#项目/学习'
             page.set_viewport_size({'width':390,'height':420})
             expect(page.locator('#edit-save')).to_be_in_viewport(ratio=1)
             page.tap('#edit-cancel')
@@ -116,36 +116,56 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator('#feed article .body').dblclick()
             page.wait_for_selector('.focus-layer #edit-memo')
             assert page.evaluate("document.activeElement.id==='edit-memo'")
-            page.fill('#edit-memo','9、核对')
-            page.press('#edit-memo','End')
-            page.press('#edit-memo','Enter')
-            assert page.input_value('#edit-memo')=='9、核对\n10、'
-            page.fill('#edit-memo','#项目/学习\n修改成功')
+            page.fill('#edit-memo','#项目/学习\n修改成功\n## 小标题\n**加粗**')
+            assert page.locator('#edit-memo strong').inner_text()=='加粗'
+            assert '**' not in page.locator('#edit-memo').inner_text()
             page.tap('#edit-save')
             page.locator('#feed .body').filter(has_text='修改成功').wait_for()
+            assert page.locator('#feed .body .note-h2').first.inner_text()=='小标题'
+            assert page.locator('#feed .body strong').first.inner_text()=='加粗'
             assert not page.locator('#msg').is_visible()
             assert journal_items[0]['tags']==['项目/学习']
             page.tap('#memo')
             memo=page.locator('#memo')
-            for source,expected in [('普通文字','普通文字\n'),('1. 第一项','1. 第一项\n2. '),('3.14','3.14\n'),('  2. 子项','  2. 子项\n  3. ')]:
-                memo.fill(source)
-                memo.press('End')
-                memo.press('Enter')
-                assert memo.input_value()==expected
-            memo.press('Enter')
-            assert memo.input_value()=='  2. 子项\n'
-            memo.fill('1. 手机')
+            assert not page.locator('#editor .note-format').is_visible()
+            page.tap('#editor .type-tools')
+            assert page.locator('#editor .note-format').is_visible()
+            page.tap('#editor .type-tools')
+            memo.fill('普通文字')
             memo.press('End')
-            memo.evaluate("e=>e.dispatchEvent(new InputEvent('beforeinput',{inputType:'insertLineBreak',bubbles:true,cancelable:true}))")
-            assert memo.input_value()=='1. 手机\n2. '
-            page.fill('#memo','离线记录 #笔记')
+            memo.press('Enter')
+            assert memo.evaluate('e=>e.value')=='普通文字\n'
+            assert not page.locator('#editor .note-format').is_visible()
+            memo.fill('1. 计划')
+            memo.press('End')
+            memo.press('Enter')
+            assert memo.evaluate('e=>e.value')=='1. 计划\n2. '
+            memo.press('Tab')
+            assert memo.evaluate('e=>e.value').endswith('\n  2. ')
+            memo.press('Enter')
+            assert memo.evaluate('e=>e.value')=='1. 计划\n'
+            memo.fill('标题')
+            memo.press('Control+a')
+            page.tap('#editor .note-format [title="一级标题"]')
+            assert memo.evaluate('e=>e.value')=='# 标题'
+            assert memo.inner_text().strip()=='标题'
+            assert memo.locator('.note-h1').inner_text()=='标题'
+            memo.press('Control+a')
+            page.keyboard.insert_text('中文')
+            memo.press('Control+a')
+            memo.press('Control+b')
+            assert memo.evaluate('e=>e.value')=='**中文**'
+            assert memo.inner_text().strip()=='中文'
+            assert memo.locator('strong').inner_text()=='中文'
+            memo.press('Control+a')
+            page.keyboard.insert_text('离线记录 #笔记')
             page.tap('#expand')
             page.tap('#expand')
             assert page.locator('#collapse').count()==0
             page.tap('#feed .body')
             assert not page.locator('#compose-actions').is_visible()
             assert page.evaluate("document.activeElement.id !== 'memo'")
-            assert page.input_value('#memo')=='离线记录 #笔记'
+            assert memo.evaluate('e=>e.value')=='离线记录 #笔记'
             page.tap('#memo')
             page.evaluate("navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).then(()=>true)")
             for _ in range(100):
