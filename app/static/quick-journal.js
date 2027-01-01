@@ -2,7 +2,7 @@
   "use strict";
   const root = document.getElementById("journal"),
     $ = (id) => root.querySelector("#" + id),
-    memo = $("memo"),
+    memo = rich($("memo")),
     labels = $("labels"),
     feed = $("feed"),
     unique = (a) => [...new Set(a)],
@@ -310,8 +310,6 @@
     input.setAttribute("aria-label","额外标签");
     form.append(input);
     const field=el(form,"div","","focus-text");
-    const mirror=el(field,"div","","focus-mirror");
-    mirror.setAttribute("aria-hidden","true");
     field.append(area);
     area.removeAttribute("style");
     area.placeholder="写下想法…";
@@ -329,56 +327,82 @@
     function insert(value){
       area.setRangeText(value,area.selectionStart,area.selectionEnd,"end");
       area.focus({preventScroll:true});
-      paintText();
+
     }
     tool("#","插入标签",()=>insert(area.selectionStart && !/\s/.test(area.value[area.selectionStart-1])?" #":"#"));
     attach.setAttribute("aria-label","添加图片");
     attach.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg>';
     tools.append(attach,file);
-    tool("☷","插入列表项",()=>insert((area.selectionStart && area.value[area.selectionStart-1]!=="\n"?"\n":"")+"• "));
     const extra=tool("标签","编辑额外标签",()=>{
       input.hidden=!input.hidden;
       extra.setAttribute("aria-expanded",String(!input.hidden));
       (input.hidden?area:input).focus({preventScroll:true});
     });
+    extra.className="extra-tags";
     extra.setAttribute("aria-expanded",String(!input.hidden));
     tools.append(save);
     save.textContent="✓";
     save.setAttribute("aria-label","保存修改");
     for(const child of [...form.children])if(child.classList.contains("row")) child.remove();
-    const syncScroll=()=>{mirror.scrollTop=area.scrollTop};
-    function paintText(){
-      mirror.replaceChildren();
-      tagText(mirror,area.value,(p,s)=>p.append(s));
-      mirror.append("\n");
-      syncScroll();
-    }
-    area.addEventListener("scroll",syncScroll);
-    area.addEventListener("input",paintText);
-    area.oncompositionstart=()=>field.classList.add("composing");
-    area.oncompositionend=()=>{field.classList.remove("composing");paintText()};
     area.focus({preventScroll:true});
     area.setSelectionRange(offset,offset);
-    // Measure the wrapped prefix using exactly the same width and font as the editor.
-    function reveal(){
-      if(!shell.isConnected)return;
-      mirror.textContent=area.value.slice(0,area.selectionStart);
-      const marker=el(mirror,"span","\u200b");
-      const line=parseFloat(getComputedStyle(area).lineHeight);
-      const top=marker.offsetTop, height=area.clientHeight;
-      const inset=Math.min(line,Math.max(0,(height-line)/2));
-      const preferred=tapY==null ? area.scrollTop : top-(tapY-area.getBoundingClientRect().top-line/2);
-      tapY=undefined;
-      // Keep the current line still while the keyboard changes viewport height.
-      area.scrollTop=Math.max(0,top+line+inset-height,Math.min(preferred,top-inset));
-      paintText();
+    if(tapY!=null&&getSelection().rangeCount){
+      const box=getSelection().getRangeAt(0).getBoundingClientRect();
+      if(box.height)area.scrollTop+=box.top-tapY;
     }
-    reveal();
-    const observer=new ResizeObserver(reveal);
-    observer.observe(area);
-    return {shell,extras,remove(){observer.disconnect();shell.remove()}};
+    return {shell,extras,remove(){shell.remove()}};
   }
 
+  function typeset(b,text,mark,editing){
+    function plain(target,value){
+      for(const s of value.split(/(https?:\/\/[^\s<>"，。]+)/gi)){
+        if(/^https?:\/\//i.test(s)){
+          const a=el(target,"a");
+          if(!editing)a.href=s;else a.setAttribute("role","link");a.target="_blank";a.rel="noopener noreferrer";
+          mark(a,s);
+        }else tagText(target,s,mark);
+      }
+    }
+    function hide(p,t){el(p,"span",t).hidden=true}
+    // Keep source characters in Range.toString() for double-tap offsets.
+    const lines=text.split("\n");
+    let markerWidth="1.6em";
+    lines.forEach((line,i)=>{
+      if(i)hide(b,"\n");
+      const m=line.match(/^([ \t]*)(#{1,2}|>|•|☐|☑|\d{1,8}[.．、])(?: |(?<=、))/);
+      const block=el(b,"div","","rich-line");
+      const detail=/^( *)\t/.exec(line);
+      if(!m&&detail){
+        block.classList.add("note-detail");
+        block.style.paddingInlineStart="calc("+markerWidth+" + "+Math.min(16,detail[1].length)*.55+"em)";
+        hide(block,detail[0]);line=line.slice(detail[0].length);
+      }
+      if(m){
+        const token=m[2],title=token.startsWith("#");
+        block.classList.add(title?"note-h"+token.length:token===">"?"note-quote":"note-item");
+        block.style.marginInlineStart=Math.min(16,m[1].length)*.55+"em";
+        block.style.setProperty("--indent",block.style.marginInlineStart);
+        if(token.length>2)block.style.setProperty("--marker",(token.length*.7+.6)+"em");
+        if(/^\d/.test(token))markerWidth=block.style.getPropertyValue("--marker")||"1.6em";
+        hide(block,m[1]);
+        if(title||token===">")hide(block,token+" ");
+        else el(block,"span",m[0].slice(m[1].length),"note-marker");
+        line=line.slice(m[0].length);
+      }
+      let pos=0;
+      for(const hit of line.matchAll(/(\*\*|~~)([^\n*~]*?)\1/g)){
+        plain(block,line.slice(pos,hit.index));
+        hide(block,hit[1]);
+        const styled=el(block,hit[1]==="**"?"strong":"del");
+        if(hit[2])plain(styled,hit[2]);else styled.append(document.createTextNode(""));
+        hide(block,hit[1]);
+        pos=hit.index+hit[0].length;
+      }
+      plain(block,line.slice(pos));
+      if(!line){block.append(document.createTextNode(""));el(block,"br")}
+      else if(/(\*\*|~~)$/.test(line))block.append(document.createTextNode(""));
+    });
+  }
   function body(parent, text) {
     let b = el(parent, "div", "", "body short"),
       q = words().map((s) => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&")),
@@ -388,43 +412,7 @@
       s.split(re).forEach((v, i) => (i % 2 ? el(p, "mark", v) : p.append(v)));
     }
 
-    function plain(target,value){
-      for(const s of value.split(/(https?:\/\/[^\s<>"，。]+)/gi)){
-        if(/^https?:\/\//i.test(s)){
-          const a=el(target,"a");
-          a.href=s;a.target="_blank";a.rel="noopener noreferrer";
-          mark(a,s);
-        }else tagText(target,s,mark);
-      }
-    }
-    function hide(p,t){el(p,"span",t).hidden=true}
-    // Keep source characters in Range.toString() for double-tap offsets.
-    const lines=text.split("\n");
-    lines.forEach((line,i)=>{
-      if(i)b.append("\n");
-      const m=line.match(/^([ \t]*)(#{1,2}|>|•|☐|☑|\d{1,8}[.、]) /);
-      let block=b;
-      if(m){
-        const token=m[2],title=token.startsWith("#");
-        block=el(b,"span","",title?"note-h"+token.length:token===">"?"note-quote":"note-item");
-        block.style.marginInlineStart=Math.min(16,m[1].length)*.55+"em";
-        block.style.setProperty("--indent",block.style.marginInlineStart);
-        if(token.length>2)block.style.setProperty("--marker",(token.length*.7+.6)+"em");
-        hide(block,m[1]);
-        if(title||token===">")hide(block,token+" ");
-        else el(block,"span",token+" ","note-marker");
-        line=line.slice(m[0].length);
-      }
-      let pos=0;
-      for(const hit of line.matchAll(/(\*\*|~~)([^\n*~]+?)\1/g)){
-        plain(block,line.slice(pos,hit.index));
-        hide(block,hit[1]);
-        plain(el(block,hit[1]==="**"?"strong":"del"),hit[2]);
-        hide(block,hit[1]);
-        pos=hit.index+hit[0].length;
-      }
-      plain(block,line.slice(pos));
-    });
+    typeset(b,text,mark,false);
     if (text.length > 65 || text.split("\n").length > 7) {
       let toggle = btn(parent, "展开", () => {
         toggle.textContent = b.classList.toggle("short") ? "展开" : "收起";
@@ -685,7 +673,7 @@
     if (busy || loading || photoBusy || activeCard) return;
     activeCard=a;
     const form=$("editor").cloneNode(true), fields={};
-    form.querySelector(".note-format")?.remove();
+    form.querySelectorAll(".note-format,.type-tools,.quick-control").forEach(x=>x.remove());
     for(const elem of [form,...form.querySelectorAll("[id]")]){
       fields[elem.id]=elem;
       elem.id="edit-"+elem.id;
@@ -695,7 +683,7 @@
     fields.suggest.replaceChildren();
 
     let photo=null;
-    area.value=n.text;
+    rich(area).value=n.text;
     input.value=n.tags.join(" ");
     cancel.hidden=false;
     save.textContent="保存修改";
@@ -716,7 +704,7 @@
     };
     const saved=document.createDocumentFragment();
     const originY=scrollY, originTop=a.getBoundingClientRect().top;
-    const panel=narrow.matches?focusNote(form,fields,n,offset,tapY):null;
+    const panel=focusNote(form,fields,n,offset,tapY);
     if(!panel){
       const bodyTop=a.querySelector(".body")?.getBoundingClientRect().top;
       if(bodyTop!=null) form.style.paddingTop=Math.max(0,bodyTop-a.firstElementChild.getBoundingClientRect().top)+"px";
@@ -879,7 +867,7 @@
         }
         clearEditor();
         reset();
-        if(narrow.matches) compose(false);
+        compose(false);
         if(queued){
           setTimeout(syncQueue,0);
         } else {
@@ -887,7 +875,7 @@
         }
       } finally {
         $("editor").inert = false;
-        if(!narrow.matches) memo.focus({preventScroll:true});
+        
       }
     });
   root.addEventListener("keydown", (e) => {
@@ -900,7 +888,7 @@
       e.preventDefault();
       $("save").click();
     }
-    if (e.key === "Escape") memo.blur();
+    if (e.key === "Escape") compose(false);
   });
   function reset() {
     for (let id of ["query",...filterIds])
@@ -939,6 +927,7 @@
     }
   } catch {}
   function fit(field){
+    if(field.isContentEditable)return;
     field.style.height="0px";
     field.style.height=field.scrollHeight+2+"px";
   }
@@ -1047,14 +1036,15 @@
     if(!open){
       if($("dock").contains(document.activeElement))document.activeElement.blur();
       root.classList.remove("full");
+      memo.closeTools?.();
       $("expand").textContent="全屏";
     }
     root.classList.toggle("writing",open);
     fit(memo);
   }
-  memo.addEventListener("focus",()=>{if(narrow.matches)compose(true)});
+  memo.addEventListener("focus",()=>{compose(true)});
   // Consume the first outside tap so dismissing a draft never opens a link or menu.
-  const outsideComposer=e=>narrow.matches && root.classList.contains("writing") &&
+  const outsideComposer=e=> root.classList.contains("writing") &&
     !root.classList.contains("full") && !$("dock").contains(e.target);
   document.addEventListener("click",e=>{
     if(!outsideComposer(e))return;
@@ -1173,7 +1163,7 @@
   addEventListener("online",syncQueue);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncQueue()});
 
-  if (!narrow.matches) memo.focus({preventScroll:true});
+  
   const transfer=$("flomo-dialog"), source=$("flomo-file"), outcome=$("flomo-status");
   const confirmImport=$("flomo-submit");
   $("flomo-open").onclick=()=>transfer.showModal();
@@ -1204,22 +1194,180 @@
   confirmImport.onclick=()=>transferFile(true);
   if(new URLSearchParams(location.search).get("import")==="flomo")transfer.showModal();
 
+
+  function rich(area){
+    let value="",last=[0,0],composing=false,internal=false;
+    const undo=[],redo=[];
+    function offset(node,i){
+      const r=document.createRange();
+      r.selectNodeContents(area);r.setEnd(node,i);
+      return r.toString().length;
+    }
+    function selection(){
+      const sel=getSelection();
+      if(!sel.rangeCount)return last;
+      const r=sel.getRangeAt(0);
+      if(!area.contains(r.commonAncestorContainer))return last;
+      const a=offset(r.startContainer,r.startOffset);
+      return last=[a,a+r.toString().length];
+    }
+    function point(index){
+      const walk=document.createTreeWalker(area,NodeFilter.SHOW_TEXT);
+      let n,total=0,prev;
+      while((n=walk.nextNode())){
+        if(!n.parentElement.closest("[hidden]")){
+          if(index<=total+n.length)return [n,Math.max(0,index-total)];
+          prev=[n,n.length];
+        }
+        total+=n.length;
+      }
+      return prev||[area,0];
+    }
+    function select(a,b=a){
+      last=[a,b];
+      if(document.activeElement!==area)return;
+      const r=document.createRange();
+      if(!a&&b===value.length&&b)r.selectNodeContents(area);
+      else{r.setStart(...point(a));r.setEnd(...point(b))}
+      const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
+      const box=r.getBoundingClientRect(),view=area.getBoundingClientRect();
+      if(box.height&&box.bottom>view.bottom)area.scrollTop+=box.bottom-view.bottom+4;
+      else if(box.height&&box.top<view.top)area.scrollTop-=view.top-box.top+4;
+    }
+    function draw(s){
+      value=s;area.replaceChildren();
+      typeset(area,s,(p,t)=>{if(t)p.append(t)},true);
+      area.classList.toggle("empty",!s);
+    }
+    function apply(s,a,b=a,remember=true){
+      if(remember&&s!==value){
+        undo.push([value,...last]);redo.length=0;
+        if(undo.length>Math.max(5,Math.min(100,2000000/(1+value.length))))undo.shift();
+      }
+      draw(s);select(a,b);
+      internal=true;
+      try{area.dispatchEvent(new Event("input",{bubbles:true}))}finally{internal=false}
+    }
+    function replace(t,a,b,start=a+t.length,end=start){
+      apply(value.slice(0,a)+t+value.slice(b),start,end);
+    }
+    function history(back){
+      const from=back?undo:redo,to=back?redo:undo;
+      if(from.length){to.push([value,...selection()]);apply(...from.pop(),false)}
+    }
+    Object.defineProperties(area,{
+      value:{get:()=>value,set:s=>{undo.length=redo.length=0;last=[0,0];draw(s)}},
+      selectionStart:{get:()=>selection()[0]},selectionEnd:{get:()=>selection()[1]}
+    });
+    area.setSelectionRange=select;
+    area.setRangeText=(t,a,b)=>replace(t,a,b);
+    area.replaceRich=replace;
+    area.addEventListener("compositionstart",()=>{composing=true;selection()});
+    function read(){
+      if(internal||composing)return;
+      const s=area.textContent.replace(/\u00a0/g," ");
+      if(value!==s)apply(s,...selection());
+    }
+    area.addEventListener("compositionend",()=>{composing=false;queueMicrotask(read)});
+    area.addEventListener("input",e=>{
+      if(internal)return;
+      e.stopImmediatePropagation();
+      if(!e.isComposing)read();
+    },true);
+    area.addEventListener("keydown",e=>{
+      if(e.isComposing||!(e.metaKey||e.ctrlKey))return;
+      const k=e.key.toLowerCase();
+      if(k==="z"||k==="y"){e.preventDefault();history(k==="z"&&!e.shiftKey)}
+      if(k==="a"){e.preventDefault();select(0,value.length)}
+    });
+    area.addEventListener("paste",e=>{
+      e.preventDefault();
+      if(!e.clipboardData.files.length)replace(e.clipboardData.getData("text/plain").replace(/\r\n?/g,"\n"),...selection());
+    });
+    area.addEventListener("drop",e=>e.preventDefault());
+    area.handleInput=e=>{
+      if(e.defaultPrevented||!e.cancelable||composing||e.isComposing)return;
+      const type=e.inputType;
+      let [a,b]=selection();
+      if(type.startsWith("history")){e.preventDefault();history(type==="historyUndo");return}
+      if(type==="insertParagraph"||type==="insertLineBreak"){
+        e.preventDefault();replace("\n",a,b);return;
+      }
+      if(type==="insertText"&&e.data!=null){
+        e.preventDefault();replace(e.data,a,b);return;
+      }
+      if(!type.startsWith("delete"))return;
+      e.preventDefault();
+      if(a===b){
+        const back=type.endsWith("Backward");
+        const prefix=value.slice(0,a).split("\n").pop();
+        if(back&&/^[ \t]*(?:#{1,2}|>|•|☐|☑|\d+[.、]) $/.test(prefix)){
+          replace("",a-prefix.length,b);return;
+        }
+        const target=e.getTargetRanges?.()[0];
+        if(target&&area.contains(target.startContainer)&&area.contains(target.endContainer)){
+          a=offset(target.startContainer,target.startOffset);
+          b=offset(target.endContainer,target.endOffset);
+        }
+        if(a===b){
+          if(back)a-=Array.from(value.slice(0,a)).pop()?.length||0;
+          else b+=Array.from(value.slice(b))[0]?.length||0;
+        }
+      }
+      if(a!==b)replace("",a,b);
+    };
+    draw("");return area;
+  }
+
   function formatting(area,form){
     const bar=document.createElement("div");
     bar.className="note-format";
     bar.hidden=true;
     const tools=form.querySelector(".focus-tools");
     if(tools)tools.before(bar);else area.after(bar);
-    const list=/^([ \t]*)(•|-|\d{1,8}[.、]|☐|☑|>)[ \t]/;
+    const attach=form.querySelector('[id$="attach"]');
+    const toggle=btn(form,"⋯",()=>{
+      const open=bar.hidden;
+      tags.classList.remove("tags-open");
+      area.focus({preventScroll:true});
+      show(open);
+    },"type-tools");
+    toggle.title="文字排版";
+    toggle.type="button";
+    toggle.setAttribute("aria-label","文字排版");
+    toggle.onmousedown=e=>e.preventDefault();
+    const row=attach.parentElement;
+    row.classList.add("note-actions");
+    const save=form.querySelector('[id$="save"]');
+    const tags=form.querySelector('[id$="labels"]');
+    if(!tools){
+      const hash=btn(row,"#",()=>{
+        const a=area.selectionStart,b=area.selectionEnd;
+        area.focus({preventScroll:true});
+        area.replaceRich(a&&!/\s/.test(area.value[a-1])?" #":"#",a,b);
+      },"quick-control");
+      hash.setAttribute("aria-label","插入标签");
+      hash.onmousedown=e=>e.preventDefault();
+      attach.before(hash);
+      attach.setAttribute("aria-label","添加图片");
+      attach.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg>';
+      const editTags=btn(bar,"标签",()=>{
+        tags.classList.toggle("tags-open");
+        if(tags.classList.contains("tags-open"))tags.focus();else area.focus();
+        show(false);
+      });
+      editTags.onmousedown=e=>e.preventDefault();
+    }else{
+      const extra=tools.querySelector(".extra-tags");
+      extra.addEventListener("click",()=>show(false));
+      bar.append(extra);
+    }
+    save.before(toggle);
+    row.append(bar);
+    const list=/^([ \t]*)(•|-|\d{1,8}[.．、]|☐|☑|>)(?:[ \t]|(?<=、))/;
     function replace(from,to,value,start=from+value.length,end=start){
       area.focus({preventScroll:true});
-      area.setSelectionRange(from,to);
-      // Native edits preserve the browser undo stack.
-      if(!document.execCommand(value?"insertText":"delete",false,value)){
-        area.setRangeText(value,from,to,"end");
-        area.dispatchEvent(new Event("input",{bubbles:true}));
-      }
-      area.setSelectionRange(start,end);
+      area.replaceRich(value,from,to,start,end);
       show();
     }
     function action(kind){
@@ -1235,13 +1383,27 @@
       const right=s.indexOf("\n",b>a&&s[b-1]==="\n"?b-1:b);
       const end=right<0?s.length:right;
       const lines=s.slice(left,end).split("\n");
+      let first=1;
+      if(kind==="1."){
+        const previous=s.slice(0,left).split("\n");
+        const level=lines[0].match(/^ */)[0];
+        for(let n=previous.length-2;n>=0;n--){
+          const row=previous[n];
+          if(!row.trim())break;
+          if(row.startsWith(level+"\t")||row.startsWith(level+"  "))continue;
+          const number=row.match(/^( *)(\d+)[.．、]/);
+          if(number&&number[1]===level)first=Number(number[2])+1;
+          break;
+        }
+      }
       const result=lines.map((line,i)=>{
+        if(kind==="1.")line=line.replace(/^( *)\t/,"$1");
         if(kind==="→")return "  "+line;
         if(kind==="←")return line.replace(/^(  ?|\t)/,"");
         const indent=line.match(/^[ \t]*/)[0];
         const t=line.slice(indent.length);
         if(kind==="☐"&&/^[☐☑] /.test(t))return indent+(t[0]==="☐"?"☑":"☐")+t.slice(1);
-        const prefix=({"H1":"# ","H2":"## ","1.":(i+1)+". "})[kind]||kind+" ";
+        const prefix=({"H1":"# ","H2":"## ","1.":(i+first)+". "})[kind]||kind+" ";
         if(t.startsWith(prefix)||kind==="1."&&/^\d+[.、] /.test(t))return indent+t.slice(t.indexOf(" ")+1);
         return indent+prefix+t.replace(/^(?:#{1,2}|•|-|\d{1,8}[.、]|☐|☑|>) /,"");
       }).join("\n");
@@ -1250,33 +1412,61 @@
       replace(left,end,result,a===b?cursor:left,a===b?cursor:left+result.length);
     }
     for(const [k,name] of Object.entries({B:"加粗",H1:"一级标题",H2:"二级标题","1.":"编号","•":"圆点","→":"增加缩进","←":"减少缩进","☐":"待办或切换完成",">":"引用",S:"删除线"})){
-      const button=btn(bar,k,()=>action(k));
+      const common=k==="B"||k==="1.";
+      const button=btn(bar,common?k:name,()=>{action(k);show(false)},common?"quick-control":"");
+      if(common){
+        toggle.before(button);
+        if(k==="1.")button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M2 4h1v5M2 14q3-2 3 1l-3 4h3"/></svg>';
+      }
       button.type="button";
       button.title=name;
       button.setAttribute("aria-label",name);
       button.onmousedown=e=>e.preventDefault();
     }
-    function show(){
-      bar.hidden=document.activeElement!==area||(!narrow.matches&&area.selectionStart===area.selectionEnd);
-      if(bar.hidden||narrow.matches)return;
-      const r=area.getBoundingClientRect();
-      bar.style.left=Math.max(6,Math.min(innerWidth-bar.offsetWidth-6,r.left))+"px";
-      bar.style.top=Math.max(4,Math.min(innerHeight-48,r.top>50?r.top-46:r.bottom+3))+"px";
+    function show(open=false){
+      bar.hidden=!open;
+      toggle.setAttribute("aria-expanded",String(open));
     }
-    for(const event of ["select","focus","keyup","pointerup","input"])area.addEventListener(event,show);
-    show();
-    area.addEventListener("blur",()=>setTimeout(()=>{if(!bar.contains(document.activeElement))show()},180));
+    area.closeTools=()=>{show(false);tags.classList.remove("tags-open")};
+    area.addEventListener("pointerdown",()=>show(false));
+    area.addEventListener("input",()=>show(false));
+    show(false);
     function enter(e){
       const a=area.selectionStart,s=area.value,left=s.slice(0,a).lastIndexOf("\n")+1;
+      const closing=s.slice(a,a+2);
+      if(a===area.selectionEnd&&(closing==="**"||closing==="~~")&&s.slice(left,a).includes(closing)){
+        e.preventDefault();
+        const m=s.slice(left,a).match(list);
+        const next=m?m[1]+m[2].replace(/^\d+/,x=>String(Number(x)+1)).replace("☑","☐")+" ":"";
+        return replace(a+2,a+2,"\n"+next);
+      }
       const line=s.slice(left,a),m=line.match(list);
-      if(!m||a!==area.selectionEnd)return;
+      if(a!==area.selectionEnd)return;
+      const detail=/^( *\t)(.*)$/.exec(line);
+      if(!m&&detail){
+        e.preventDefault();
+        if(!detail[2].trim())return replace(left,a,"");
+        return replace(a,a,"\n"+detail[1]);
+      }
+      if(!m)return;
       e.preventDefault();
       if(!line.slice(m[0].length).trim()&&(!s[a]||s[a]==="\n"))return replace(left,a,"");
       const item=m[2].replace(/^\d+/,v=>String(Number(v)+1)).replace("☑","☐").replace("-","•");
-      replace(a,a,"\n"+m[1]+item+" ");
+      replace(a,a,"\n"+m[1]+item+(m[0].endsWith("、")?"":" "));
+    }
+    function removeNumber(e){
+      const a=area.selectionStart,s=area.value;
+      if(a!==area.selectionEnd||e.isComposing||!e.cancelable)return;
+      const left=s.slice(0,a).lastIndexOf("\n")+1;
+      const before=s.slice(left,a);
+      const number=/^( *)\d+[.．、] ?$/.exec(before);
+      if(!number&&!/^ *\t$/.test(before))return;
+      e.preventDefault();
+      replace(left,a,number?number[1]+"\t":"");
     }
     area.addEventListener("keydown",e=>{
       if(e.isComposing||e.keyCode===229||e.altKey)return;
+      if(e.key==="Backspace"||e.key==="Delete"&&area.selectionStart===area.value.length)removeNumber(e);
       if(e.ctrlKey||e.metaKey){
         if(e.key.toLowerCase()==="b"){e.preventDefault();action("B")}
         return;
@@ -1288,13 +1478,23 @@
     });
     area.addEventListener("beforeinput",e=>{
       if(e.isComposing||!e.cancelable)return;
-      if(e.inputType==="insertLineBreak"&&narrow.matches)enter(e);
+      if(e.inputType==="deleteContentBackward")return removeNumber(e);
+      if((e.inputType==="insertLineBreak"||e.inputType==="insertParagraph")&&narrow.matches)enter(e);
       const a=area.selectionStart;
       if(e.inputType==="insertText"&&e.data===" "&&a===area.selectionEnd&&/(?:^|\n)[ \t]*-$/.test(area.value.slice(0,a))){
         e.preventDefault();replace(a-1,a,"• ");
       }
     });
+    area.addEventListener("beforeinput",area.handleInput);
   }
   formatting(memo,$("editor"));
-  load().then(syncQueue);
+  // The browser can report online before network requests recover. Recheck
+  // the outbox after startup without waiting a full minute or racing a write.
+  load().then(syncQueue).finally(()=>{
+    for(const delay of [900,3000,7000])setTimeout(async()=>{
+      if(document.hidden||activeCard||syncing||busy||loading||!navigator.onLine)return;
+      if(!ready)await load();
+      if(!$("queue").hidden)await syncQueue();
+    },delay);
+  });
 })();
