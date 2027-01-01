@@ -239,6 +239,35 @@ with tempfile.TemporaryDirectory() as tmp:
             page.wait_for_selector('#feed article:nth-child(3)')
             assert len(writes)==2
             ctx.close()
+            # Same note and editor, alternating actual point and fallback end.
+            bench=browser.new_page(viewport={'width':390,'height':720},is_mobile=True,has_touch=True)
+            for count in [4,100]:
+                journal_items[:]=[dict(id=9,text='\n'.join(f'{i}. 记录当天的观察和思考，继续整理文字。' for i in range(1,count+1)),tags=[],created='2026-01-05 08:00',rev=1,star=False)]
+                bench.goto(f'http://127.0.0.1:{port}/quick-notes')
+                bench.wait_for_selector('#feed article .body .rich-line')
+                result=bench.evaluate("""() => {
+                  const card=document.querySelector('#feed article'),line=card.querySelector('.rich-line');
+                  const times={point:[],end:[]};
+                  for(let i=0;i<14;i++){
+                    const kind=i%2?'end':'point';
+                    line.scrollIntoView({block:'center'});
+                    const r=line.getBoundingClientRect(),x=r.left+50,y=r.top+12;
+                    const start=performance.now();
+                    card.ondblclick({target:kind==='point'?line:card,clientX:x,clientY:y});
+                    const area=document.querySelector('#edit-memo');
+                    area.getBoundingClientRect();
+                    const elapsed=performance.now()-start;
+                    if(document.activeElement!==area)throw Error('focus lost');
+                    const pos=area.selectionStart;
+                    if(kind==='point' ? pos>=22 : pos!==area.value.length)throw Error('unexpected caret '+kind+' '+pos);
+                    if(i>=2)times[kind].push(elapsed);
+                    document.querySelector('#edit-cancel').click();
+                  }
+                  return times;
+                }""")
+                import statistics
+                print('journal focus median ms',count,{k:round(statistics.median(v),2) for k,v in result.items()})
+            bench.close()
             browser.close()
     finally:
         server.should_exit=True;thread.join(timeout=10)
