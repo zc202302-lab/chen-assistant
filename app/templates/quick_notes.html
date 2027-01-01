@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/quick-journal.css?v=1836">
+<link rel="stylesheet" href="/static/quick-journal.css?v=1837">
 <div id="journal" data-key="{{ csrf|e }}" data-before="{{ before }}">
 <div class="phone bar">
 <button id="drawer-open" aria-label="打开标签" aria-expanded="false">☰</button>
@@ -45,7 +45,7 @@
 <div class="phone" id="compose-actions"><button id="expand">全屏</button></div>
 <button class="phone" id="camera" aria-label="添加图片">＋</button>
 <div class="box" id="editor">
-<textarea id="memo" rows="1" title="Ctrl + Enter 保存，可直接粘贴图片" placeholder="记下此刻的想法…" aria-label="正文"></textarea>
+<div id="memo" class="rich-note" role="textbox" contenteditable="true" aria-multiline="true" title="Ctrl + Enter 保存，可直接粘贴图片" data-placeholder="记下此刻的想法…" aria-label="正文"></div>
 <div class="row" id="suggest"></div>
 <div class="row"><input id="labels" class="grow" placeholder="# 标签，用空格分隔" aria-label="标签">
 <button id="attach">＋ 图片</button><input type="file" id="file" hidden accept="image/*"><button hidden id="detach">移除图片</button>
@@ -68,5 +68,5 @@
 <div id="msg" hidden role="alert"></div>
 </div>
 <script src="/static/journal-outbox.js?v=1833"></script>
-<script src="/static/quick-journal.js?v=1836"></script>
+<script src="/static/quick-journal.js?v=1837"></script>
 {% endblock %}

@@ -2,7 +2,7 @@
   "use strict";
   const root = document.getElementById("journal"),
     $ = (id) => root.querySelector("#" + id),
-    memo = $("memo"),
+    memo = rich($("memo")),
     labels = $("labels"),
     feed = $("feed"),
     unique = (a) => [...new Set(a)],
@@ -310,8 +310,6 @@
     input.setAttribute("aria-label","额外标签");
     form.append(input);
     const field=el(form,"div","","focus-text");
-    const mirror=el(field,"div","","focus-mirror");
-    mirror.setAttribute("aria-hidden","true");
     field.append(area);
     area.removeAttribute("style");
     area.placeholder="写下想法…";
@@ -329,7 +327,7 @@
     function insert(value){
       area.setRangeText(value,area.selectionStart,area.selectionEnd,"end");
       area.focus({preventScroll:true});
-      paintText();
+
     }
     tool("#","插入标签",()=>insert(area.selectionStart && !/\s/.test(area.value[area.selectionStart-1])?" #":"#"));
     attach.setAttribute("aria-label","添加图片");
@@ -346,53 +344,21 @@
     save.textContent="✓";
     save.setAttribute("aria-label","保存修改");
     for(const child of [...form.children])if(child.classList.contains("row")) child.remove();
-    const syncScroll=()=>{mirror.scrollTop=area.scrollTop};
-    function paintText(){
-      mirror.replaceChildren();
-      tagText(mirror,area.value,(p,s)=>p.append(s));
-      mirror.append("\n");
-      syncScroll();
-    }
-    area.addEventListener("scroll",syncScroll);
-    area.addEventListener("input",paintText);
-    area.oncompositionstart=()=>field.classList.add("composing");
-    area.oncompositionend=()=>{field.classList.remove("composing");paintText()};
     area.focus({preventScroll:true});
     area.setSelectionRange(offset,offset);
-    // Measure the wrapped prefix using exactly the same width and font as the editor.
-    function reveal(){
-      if(!shell.isConnected)return;
-      mirror.textContent=area.value.slice(0,area.selectionStart);
-      const marker=el(mirror,"span","\u200b");
-      const line=parseFloat(getComputedStyle(area).lineHeight);
-      const top=marker.offsetTop, height=area.clientHeight;
-      const inset=Math.min(line,Math.max(0,(height-line)/2));
-      const preferred=tapY==null ? area.scrollTop : top-(tapY-area.getBoundingClientRect().top-line/2);
-      tapY=undefined;
-      // Keep the current line still while the keyboard changes viewport height.
-      area.scrollTop=Math.max(0,top+line+inset-height,Math.min(preferred,top-inset));
-      paintText();
+    if(tapY!=null&&getSelection().rangeCount){
+      const box=getSelection().getRangeAt(0).getBoundingClientRect();
+      if(box.height)area.scrollTop+=box.top-tapY;
     }
-    reveal();
-    const observer=new ResizeObserver(reveal);
-    observer.observe(area);
-    return {shell,extras,remove(){observer.disconnect();shell.remove()}};
+    return {shell,extras,remove(){shell.remove()}};
   }
 
-  function body(parent, text) {
-    let b = el(parent, "div", "", "body short"),
-      q = words().map((s) => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&")),
-      re = q.length ? new RegExp("(" + q.join("|") + ")", "ig") : null;
-    function mark(p, s) {
-      if (!re) return p.append(s);
-      s.split(re).forEach((v, i) => (i % 2 ? el(p, "mark", v) : p.append(v)));
-    }
-
+  function typeset(b,text,mark,editing){
     function plain(target,value){
       for(const s of value.split(/(https?:\/\/[^\s<>"，。]+)/gi)){
         if(/^https?:\/\//i.test(s)){
           const a=el(target,"a");
-          a.href=s;a.target="_blank";a.rel="noopener noreferrer";
+          if(!editing)a.href=s;else a.setAttribute("role","link");a.target="_blank";a.rel="noopener noreferrer";
           mark(a,s);
         }else tagText(target,s,mark);
       }
@@ -401,12 +367,12 @@
     // Keep source characters in Range.toString() for double-tap offsets.
     const lines=text.split("\n");
     lines.forEach((line,i)=>{
-      if(i)b.append("\n");
+      if(i)hide(b,"\n");
       const m=line.match(/^([ \t]*)(#{1,2}|>|•|☐|☑|\d{1,8}[.、]) /);
-      let block=b;
+      const block=el(b,"div","","rich-line");
       if(m){
         const token=m[2],title=token.startsWith("#");
-        block=el(b,"span","",title?"note-h"+token.length:token===">"?"note-quote":"note-item");
+        block.classList.add(title?"note-h"+token.length:token===">"?"note-quote":"note-item");
         block.style.marginInlineStart=Math.min(16,m[1].length)*.55+"em";
         block.style.setProperty("--indent",block.style.marginInlineStart);
         if(token.length>2)block.style.setProperty("--marker",(token.length*.7+.6)+"em");
@@ -416,15 +382,28 @@
         line=line.slice(m[0].length);
       }
       let pos=0;
-      for(const hit of line.matchAll(/(\*\*|~~)([^\n*~]+?)\1/g)){
+      for(const hit of line.matchAll(/(\*\*|~~)([^\n*~]*?)\1/g)){
         plain(block,line.slice(pos,hit.index));
         hide(block,hit[1]);
-        plain(el(block,hit[1]==="**"?"strong":"del"),hit[2]);
+        const styled=el(block,hit[1]==="**"?"strong":"del");
+        if(hit[2])plain(styled,hit[2]);else styled.append(document.createTextNode(""));
         hide(block,hit[1]);
         pos=hit.index+hit[0].length;
       }
       plain(block,line.slice(pos));
+      if(!line){block.append(document.createTextNode(""));el(block,"br")}
     });
+  }
+  function body(parent, text) {
+    let b = el(parent, "div", "", "body short"),
+      q = words().map((s) => s.replace(/[.*+?^$()|[\]\\]/g, "\\$&")),
+      re = q.length ? new RegExp("(" + q.join("|") + ")", "ig") : null;
+    function mark(p, s) {
+      if (!re) return p.append(s);
+      s.split(re).forEach((v, i) => (i % 2 ? el(p, "mark", v) : p.append(v)));
+    }
+
+    typeset(b,text,mark,false);
     if (text.length > 65 || text.split("\n").length > 7) {
       let toggle = btn(parent, "展开", () => {
         toggle.textContent = b.classList.toggle("short") ? "展开" : "收起";
@@ -695,7 +674,7 @@
     fields.suggest.replaceChildren();
 
     let photo=null;
-    area.value=n.text;
+    rich(area).value=n.text;
     input.value=n.tags.join(" ");
     cancel.hidden=false;
     save.textContent="保存修改";
@@ -939,6 +918,7 @@
     }
   } catch {}
   function fit(field){
+    if(field.isContentEditable)return;
     field.style.height="0px";
     field.style.height=field.scrollHeight+2+"px";
   }
@@ -1204,6 +1184,131 @@
   confirmImport.onclick=()=>transferFile(true);
   if(new URLSearchParams(location.search).get("import")==="flomo")transfer.showModal();
 
+
+  function rich(area){
+    let value="",last=[0,0],composing=false,internal=false;
+    const undo=[],redo=[];
+    function offset(node,i){
+      const r=document.createRange();
+      r.selectNodeContents(area);r.setEnd(node,i);
+      return r.toString().length;
+    }
+    function selection(){
+      const sel=getSelection();
+      if(!sel.rangeCount)return last;
+      const r=sel.getRangeAt(0);
+      if(!area.contains(r.commonAncestorContainer))return last;
+      const a=offset(r.startContainer,r.startOffset);
+      return last=[a,a+r.toString().length];
+    }
+    function point(index){
+      const walk=document.createTreeWalker(area,NodeFilter.SHOW_TEXT);
+      let n,total=0,prev;
+      while((n=walk.nextNode())){
+        if(!n.parentElement.closest("[hidden]")){
+          if(index<=total+n.length)return [n,Math.max(0,index-total)];
+          prev=[n,n.length];
+        }
+        total+=n.length;
+      }
+      return prev||[area,0];
+    }
+    function select(a,b=a){
+      last=[a,b];
+      if(document.activeElement!==area)return;
+      const r=document.createRange();
+      if(!a&&b===value.length&&b)r.selectNodeContents(area);
+      else{r.setStart(...point(a));r.setEnd(...point(b))}
+      const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
+      const box=r.getBoundingClientRect(),view=area.getBoundingClientRect();
+      if(box.height&&box.bottom>view.bottom)area.scrollTop+=box.bottom-view.bottom+4;
+      else if(box.height&&box.top<view.top)area.scrollTop-=view.top-box.top+4;
+    }
+    function draw(s){
+      value=s;area.replaceChildren();
+      typeset(area,s,(p,t)=>{if(t)p.append(t)},true);
+      area.classList.toggle("empty",!s);
+    }
+    function apply(s,a,b=a,remember=true){
+      if(remember&&s!==value){
+        undo.push([value,...last]);redo.length=0;
+        if(undo.length>Math.max(5,Math.min(100,2000000/(1+value.length))))undo.shift();
+      }
+      draw(s);select(a,b);
+      internal=true;
+      try{area.dispatchEvent(new Event("input",{bubbles:true}))}finally{internal=false}
+    }
+    function replace(t,a,b,start=a+t.length,end=start){
+      apply(value.slice(0,a)+t+value.slice(b),start,end);
+    }
+    function history(back){
+      const from=back?undo:redo,to=back?redo:undo;
+      if(from.length){to.push([value,...selection()]);apply(...from.pop(),false)}
+    }
+    Object.defineProperties(area,{
+      value:{get:()=>value,set:s=>{undo.length=redo.length=0;last=[0,0];draw(s)}},
+      selectionStart:{get:()=>selection()[0]},selectionEnd:{get:()=>selection()[1]}
+    });
+    area.setSelectionRange=select;
+    area.setRangeText=(t,a,b)=>replace(t,a,b);
+    area.replaceRich=replace;
+    area.addEventListener("compositionstart",()=>{composing=true;selection()});
+    function read(){
+      if(internal||composing)return;
+      const s=area.textContent.replace(/\u00a0/g," ");
+      if(value!==s)apply(s,...selection());
+    }
+    area.addEventListener("compositionend",()=>{composing=false;queueMicrotask(read)});
+    area.addEventListener("input",e=>{
+      if(internal)return;
+      e.stopImmediatePropagation();
+      if(!e.isComposing)read();
+    },true);
+    area.addEventListener("keydown",e=>{
+      if(e.isComposing||!(e.metaKey||e.ctrlKey))return;
+      const k=e.key.toLowerCase();
+      if(k==="z"||k==="y"){e.preventDefault();history(k==="z"&&!e.shiftKey)}
+      if(k==="a"){e.preventDefault();select(0,value.length)}
+    });
+    area.addEventListener("paste",e=>{
+      e.preventDefault();
+      if(!e.clipboardData.files.length)replace(e.clipboardData.getData("text/plain").replace(/\r\n?/g,"\n"),...selection());
+    });
+    area.addEventListener("drop",e=>e.preventDefault());
+    area.handleInput=e=>{
+      if(e.defaultPrevented||!e.cancelable||composing||e.isComposing)return;
+      const type=e.inputType;
+      let [a,b]=selection();
+      if(type.startsWith("history")){e.preventDefault();history(type==="historyUndo");return}
+      if(type==="insertParagraph"||type==="insertLineBreak"){
+        e.preventDefault();replace("\n",a,b);return;
+      }
+      if(type==="insertText"&&e.data!=null){
+        e.preventDefault();replace(e.data,a,b);return;
+      }
+      if(!type.startsWith("delete"))return;
+      e.preventDefault();
+      if(a===b){
+        const back=type.endsWith("Backward");
+        const prefix=value.slice(0,a).split("\n").pop();
+        if(back&&/^[ \t]*(?:#{1,2}|>|•|☐|☑|\d+[.、]) $/.test(prefix)){
+          replace("",a-prefix.length,b);return;
+        }
+        const target=e.getTargetRanges?.()[0];
+        if(target&&area.contains(target.startContainer)&&area.contains(target.endContainer)){
+          a=offset(target.startContainer,target.startOffset);
+          b=offset(target.endContainer,target.endOffset);
+        }
+        if(a===b){
+          if(back)a-=Array.from(value.slice(0,a)).pop()?.length||0;
+          else b+=Array.from(value.slice(b))[0]?.length||0;
+        }
+      }
+      if(a!==b)replace("",a,b);
+    };
+    draw("");return area;
+  }
+
   function formatting(area,form){
     const bar=document.createElement("div");
     bar.className="note-format";
@@ -1213,13 +1318,7 @@
     const list=/^([ \t]*)(•|-|\d{1,8}[.、]|☐|☑|>)[ \t]/;
     function replace(from,to,value,start=from+value.length,end=start){
       area.focus({preventScroll:true});
-      area.setSelectionRange(from,to);
-      // Native edits preserve the browser undo stack.
-      if(!document.execCommand(value?"insertText":"delete",false,value)){
-        area.setRangeText(value,from,to,"end");
-        area.dispatchEvent(new Event("input",{bubbles:true}));
-      }
-      area.setSelectionRange(start,end);
+      area.replaceRich(value,from,to,start,end);
       show();
     }
     function action(kind){
@@ -1288,12 +1387,13 @@
     });
     area.addEventListener("beforeinput",e=>{
       if(e.isComposing||!e.cancelable)return;
-      if(e.inputType==="insertLineBreak"&&narrow.matches)enter(e);
+      if((e.inputType==="insertLineBreak"||e.inputType==="insertParagraph")&&narrow.matches)enter(e);
       const a=area.selectionStart;
       if(e.inputType==="insertText"&&e.data===" "&&a===area.selectionEnd&&/(?:^|\n)[ \t]*-$/.test(area.value.slice(0,a))){
         e.preventDefault();replace(a-1,a,"• ");
       }
     });
+    area.addEventListener("beforeinput",area.handleInput);
   }
   formatting(memo,$("editor"));
   load().then(syncQueue);
