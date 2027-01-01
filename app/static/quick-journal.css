@@ -306,3 +306,20 @@ html:has(.focus-layer),body:has(.focus-layer){overflow:hidden;overscroll-behavio
 @media(prefers-reduced-motion:reduce){
  #journal button.branch::before{transition:none}
 }
+
+#journal .note-format:not([hidden]){display:flex;align-items:center;position:fixed;z-index:610;background:var(--paper,#fff);border:1px solid var(--rule,#ddd);border-radius:12px;box-shadow:0 4px 16px #10251a16;padding:3px;max-width:96vw;overflow-x:auto;scrollbar-width:none}
+#journal .note-format button{flex:1 0 33px;border:none;background:transparent;color:inherit;font-size:15px;padding:0;height:36px;min-width:0}
+#journal .note-format button:first-child{font-weight:800}
+#journal .note-format button:last-child{text-decoration:line-through}
+#journal .note-format button:is(:hover,:active){background:var(--tint);color:var(--mint)}
+#journal .note-h1,#journal .note-h2{font-weight:700;font-size:1.23em;line-height:1.55}
+#journal .note-h2{font-size:1.1em}
+#journal .note-quote,#journal .note-item{display:inline-block;vertical-align:top;box-sizing:border-box;width:calc(100% - var(--indent));padding-inline-start:var(--marker,1.6em);overflow-wrap:anywhere}
+#journal .note-marker{float:left;margin-left:calc(-1 * var(--marker,1.6em));color:var(--mint)}
+#journal .note-quote{border-left:3px solid var(--mint);padding-left:.8em;opacity:.82}
+#journal .body.short:has(.note-item,.note-quote){display:block;max-height:12.04em}
+@media(max-width:820px){
+ #journal .note-format:not([hidden]){position:static;flex:none;border:0;border-radius:0;box-shadow:none;background:transparent;padding:0;width:100%}
+ #journal:not(.writing) #editor>.note-format{display:none}
+ #journal.full #memo{height:calc(var(--screen,100dvh) - 230px)!important}
+}

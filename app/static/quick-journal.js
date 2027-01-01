@@ -387,15 +387,44 @@
       if (!re) return p.append(s);
       s.split(re).forEach((v, i) => (i % 2 ? el(p, "mark", v) : p.append(v)));
     }
-    for (let s of text.split(/(https?:\/\/[^\s<>"，。]+)/gi)) {
-      if (/^https?:\/\//i.test(s)) {
-        let a = el(b, "a");
-        a.href = s;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        mark(a, s);
-      } else tagText(b,s,mark);
+
+    function plain(target,value){
+      for(const s of value.split(/(https?:\/\/[^\s<>"，。]+)/gi)){
+        if(/^https?:\/\//i.test(s)){
+          const a=el(target,"a");
+          a.href=s;a.target="_blank";a.rel="noopener noreferrer";
+          mark(a,s);
+        }else tagText(target,s,mark);
+      }
     }
+    function hide(p,t){el(p,"span",t).hidden=true}
+    // Keep source characters in Range.toString() for double-tap offsets.
+    const lines=text.split("\n");
+    lines.forEach((line,i)=>{
+      if(i)b.append("\n");
+      const m=line.match(/^([ \t]*)(#{1,2}|>|•|☐|☑|\d{1,8}[.、]) /);
+      let block=b;
+      if(m){
+        const token=m[2],title=token.startsWith("#");
+        block=el(b,"span","",title?"note-h"+token.length:token===">"?"note-quote":"note-item");
+        block.style.marginInlineStart=Math.min(16,m[1].length)*.55+"em";
+        block.style.setProperty("--indent",block.style.marginInlineStart);
+        if(token.length>2)block.style.setProperty("--marker",(token.length*.7+.6)+"em");
+        hide(block,m[1]);
+        if(title||token===">")hide(block,token+" ");
+        else el(block,"span",token+" ","note-marker");
+        line=line.slice(m[0].length);
+      }
+      let pos=0;
+      for(const hit of line.matchAll(/(\*\*|~~)([^\n*~]+?)\1/g)){
+        plain(block,line.slice(pos,hit.index));
+        hide(block,hit[1]);
+        plain(el(block,hit[1]==="**"?"strong":"del"),hit[2]);
+        hide(block,hit[1]);
+        pos=hit.index+hit[0].length;
+      }
+      plain(block,line.slice(pos));
+    });
     if (text.length > 65 || text.split("\n").length > 7) {
       let toggle = btn(parent, "展开", () => {
         toggle.textContent = b.classList.toggle("short") ? "展开" : "收起";
@@ -656,6 +685,7 @@
     if (busy || loading || photoBusy || activeCard) return;
     activeCard=a;
     const form=$("editor").cloneNode(true), fields={};
+    form.querySelector(".note-format")?.remove();
     for(const elem of [form,...form.querySelectorAll("[id]")]){
       fields[elem.id]=elem;
       elem.id="edit-"+elem.id;
@@ -694,6 +724,7 @@
       a.append(form);
       a.classList.add("editing");
     }
+    formatting(area,form);
     const locked=[];
     for(let node=panel?.shell||a;node!==root;node=node.parentElement)
       for(const peer of node.parentElement.children)
@@ -1172,5 +1203,97 @@
   source.onchange=()=>transferFile(false);
   confirmImport.onclick=()=>transferFile(true);
   if(new URLSearchParams(location.search).get("import")==="flomo")transfer.showModal();
+
+  function formatting(area,form){
+    const bar=document.createElement("div");
+    bar.className="note-format";
+    bar.hidden=true;
+    const tools=form.querySelector(".focus-tools");
+    if(tools)tools.before(bar);else area.after(bar);
+    const list=/^([ \t]*)(•|-|\d{1,8}[.、]|☐|☑|>)[ \t]/;
+    function replace(from,to,value,start=from+value.length,end=start){
+      area.focus({preventScroll:true});
+      area.setSelectionRange(from,to);
+      // Native edits preserve the browser undo stack.
+      if(!document.execCommand(value?"insertText":"delete",false,value)){
+        area.setRangeText(value,from,to,"end");
+        area.dispatchEvent(new Event("input",{bubbles:true}));
+      }
+      area.setSelectionRange(start,end);
+      show();
+    }
+    function action(kind){
+      const s=area.value,a=area.selectionStart,b=area.selectionEnd;
+      if(kind==="B"||kind==="S"){
+        const m=kind==="B"?"**":"~~";
+        if(a>=2&&s.slice(a-2,a)===m&&s.slice(b,b+2)===m)
+          return replace(a-2,b+2,s.slice(a,b),a-2,b-2);
+        const value=s.slice(a,b).split("\n").map(t=>t.length>=4&&t.startsWith(m)&&t.endsWith(m)?t.slice(2,-2):t||a===b?m+t+m:"").join("\n");
+        return replace(a,b,value,a===b?a+2:a,a===b?a+2:a+value.length);
+      }
+      const left=s.slice(0,a).lastIndexOf("\n")+1;
+      const right=s.indexOf("\n",b>a&&s[b-1]==="\n"?b-1:b);
+      const end=right<0?s.length:right;
+      const lines=s.slice(left,end).split("\n");
+      const result=lines.map((line,i)=>{
+        if(kind==="→")return "  "+line;
+        if(kind==="←")return line.replace(/^(  ?|\t)/,"");
+        const indent=line.match(/^[ \t]*/)[0];
+        const t=line.slice(indent.length);
+        if(kind==="☐"&&/^[☐☑] /.test(t))return indent+(t[0]==="☐"?"☑":"☐")+t.slice(1);
+        const prefix=({"H1":"# ","H2":"## ","1.":(i+1)+". "})[kind]||kind+" ";
+        if(t.startsWith(prefix)||kind==="1."&&/^\d+[.、] /.test(t))return indent+t.slice(t.indexOf(" ")+1);
+        return indent+prefix+t.replace(/^(?:#{1,2}|•|-|\d{1,8}[.、]|☐|☑|>) /,"");
+      }).join("\n");
+      if(result===s.slice(left,end))return;
+      const cursor=Math.max(left,a+result.length-(end-left));
+      replace(left,end,result,a===b?cursor:left,a===b?cursor:left+result.length);
+    }
+    for(const [k,name] of Object.entries({B:"加粗",H1:"一级标题",H2:"二级标题","1.":"编号","•":"圆点","→":"增加缩进","←":"减少缩进","☐":"待办或切换完成",">":"引用",S:"删除线"})){
+      const button=btn(bar,k,()=>action(k));
+      button.type="button";
+      button.title=name;
+      button.setAttribute("aria-label",name);
+      button.onmousedown=e=>e.preventDefault();
+    }
+    function show(){
+      bar.hidden=document.activeElement!==area||(!narrow.matches&&area.selectionStart===area.selectionEnd);
+      if(bar.hidden||narrow.matches)return;
+      const r=area.getBoundingClientRect();
+      bar.style.left=Math.max(6,Math.min(innerWidth-bar.offsetWidth-6,r.left))+"px";
+      bar.style.top=Math.max(4,Math.min(innerHeight-48,r.top>50?r.top-46:r.bottom+3))+"px";
+    }
+    for(const event of ["select","focus","keyup","pointerup","input"])area.addEventListener(event,show);
+    area.addEventListener("blur",()=>setTimeout(()=>{if(!bar.contains(document.activeElement))show()},180));
+    function enter(e){
+      const a=area.selectionStart,s=area.value,left=s.slice(0,a).lastIndexOf("\n")+1;
+      const line=s.slice(left,a),m=line.match(list);
+      if(!m||a!==area.selectionEnd)return;
+      e.preventDefault();
+      if(!line.slice(m[0].length).trim()&&(!s[a]||s[a]==="\n"))return replace(left,a,"");
+      const item=m[2].replace(/^\d+/,v=>String(Number(v)+1)).replace("☑","☐").replace("-","•");
+      replace(a,a,"\n"+m[1]+item+" ");
+    }
+    area.addEventListener("keydown",e=>{
+      if(e.isComposing||e.keyCode===229||e.altKey)return;
+      if(e.ctrlKey||e.metaKey){
+        if(e.key.toLowerCase()==="b"){e.preventDefault();action("B")}
+        return;
+      }
+      if(e.key==="Enter"&&!e.shiftKey)enter(e);
+      if(e.key==="Tab"&&(area.selectionStart!==area.selectionEnd||list.test(area.value.slice(0,area.selectionStart).split("\n").pop()))){
+        e.preventDefault();action(e.shiftKey?"←":"→");
+      }
+    });
+    area.addEventListener("beforeinput",e=>{
+      if(e.isComposing||!e.cancelable)return;
+      if(e.inputType==="insertLineBreak"&&narrow.matches)enter(e);
+      const a=area.selectionStart;
+      if(e.inputType==="insertText"&&e.data===" "&&a===area.selectionEnd&&/(?:^|\n)[ \t]*-$/.test(area.value.slice(0,a))){
+        e.preventDefault();replace(a-1,a,"• ");
+      }
+    });
+  }
+  formatting(memo,$("editor"));
   load().then(syncQueue);
 })();
