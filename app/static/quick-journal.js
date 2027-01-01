@@ -1264,6 +1264,7 @@
       bar.style.top=Math.max(4,Math.min(innerHeight-48,r.top>50?r.top-46:r.bottom+3))+"px";
     }
     for(const event of ["select","focus","keyup","pointerup","input"])area.addEventListener(event,show);
+    show();
     area.addEventListener("blur",()=>setTimeout(()=>{if(!bar.contains(document.activeElement))show()},180));
     function enter(e){
       const a=area.selectionStart,s=area.value,left=s.slice(0,a).lastIndexOf("\n")+1;
