@@ -23,7 +23,7 @@ def call(action, data):
         key = base64.urlsafe_b64encode(hmac.digest(config.APP_ENCRYPTION_KEY.encode(), b'quick-notes-v1','sha256')).decode()
         args = [str(config.DB_PATH)+'.quick.sqlite3',key,action,data]
         job = subprocess.run([sys.executable,'-I',str(config.ROOT/'app'/'quick_store.py')],
-                             input=json.dumps(args).encode(), capture_output=True, timeout=6, check=True)
+                             input=json.dumps(args).encode(), capture_output=True, timeout=45 if action.startswith("flomo_") else 6, check=True)
         result = json.loads(job.stdout)
         if 'error' in result:
             raise HTTPException(result['error'])
@@ -76,15 +76,15 @@ async def quick_library(request: Request):
     body = bytearray()
     async for part in request.stream():
         body.extend(part)
-        if len(body) > 2500000:
+        if len(body) > (16000000 if request.headers.get("x-flomo") else 2500000):
             raise HTTPException(413)
-    try:
-        data = json.loads(body)
-    except (ValueError, RecursionError):
-        raise HTTPException(400)
-    if not isinstance(data, dict):
-        raise HTTPException(400)
+    mode = request.headers.get("x-flomo")
+    if mode in ("preview", "import"):
+        result = await run_in_threadpool(call, "flomo_"+mode, {"source":base64.b64encode(body).decode()})
+        return JSONResponse(result, headers={"Cache-Control":"no-store"})
+    data = parse_journal_body(body)
     action = data.get("action")
+
     if action not in ("page", "write", "photo", "remove", "classify", "tag_pin"):
         raise HTTPException(400)
     result = await run_in_threadpool(call, action, data)
@@ -99,3 +99,12 @@ async def quick_delete(request: Request, note_id: int):
         raise HTTPException(400)
     await run_in_threadpool(call,'delete',dict(id=note_id))
     return RedirectResponse('/quick-notes',303)
+
+def parse_journal_body(body):
+    try:
+        data = json.loads(body)
+    except (ValueError, RecursionError):
+        raise HTTPException(400)
+    if not isinstance(data, dict):
+        raise HTTPException(400)
+    return data

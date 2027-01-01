@@ -32,6 +32,7 @@
 </div></div>
 <div class="phone" id="recent"></div>
 <div id="filter-panel" hidden>
+<button id="flomo-open">导入 flomo</button>
 <select id="tag" aria-label="按标签筛选"><option value="">全部标签</option></select>
 <select id="exclude" aria-label="排除标签"></select>
 <select id="kind" aria-label="内容类型"><option value="">全部类型</option><option>图片</option><option>链接</option><option>纯文字</option></select>
@@ -55,10 +56,17 @@
 <div class="row"><small class="grow" id="count" role="status">正在读取…</small><button id="batch" hidden>批量加标签</button><button hidden id="retry">重新读取</button></div>
 <div id="feed"></div><button id="more" hidden>加载更多</button>
 </div>
+<dialog id="flomo-dialog">
+<h2>导入 flomo</h2>
+<p>选择原始 ZIP 保留图片，或选择 HTML 仅导入文字。导入前自动备份，重复导入不会覆盖记录。</p>
+<input type="file" id="flomo-file" aria-label="选择导出文件" accept=".zip,.html">
+<p role="status" id="flomo-status"></p>
+<button id="flomo-close">关闭</button> <button hidden id="flomo-submit" class="on">确认导入</button>
+</dialog>
 <dialog id="viewer"><button aria-label="关闭图片">×</button><img alt="笔记大图"></dialog>
 <dialog id="install-help"><h2>随手记</h2><p>在 Safari 中点“分享”，选择“添加到主屏幕”。安卓浏览器可在菜单中选择“安装应用”或“添加到主屏幕”。</p><p>首次请联网打开。离线保存的笔记将在联网并打开随手记后同步。清除网站数据会移除未同步记录。</p><button>知道了</button></dialog>
 <div id="msg" hidden role="alert"></div>
 </div>
 <script src="/static/journal-outbox.js?v=1833"></script>
-<script src="/static/quick-journal.js?v=1833"></script>
+<script src="/static/quick-journal.js?v=1834"></script>
 {% endblock %}

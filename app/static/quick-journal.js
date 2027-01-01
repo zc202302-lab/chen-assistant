@@ -10,7 +10,7 @@
     inline = (s) =>
       unique(
         Array.from(
-          s.matchAll(/(?:^|\s)#([\p{L}\p{N}_.-]+(?:\/[\p{L}\p{N}_.-]+)*)/gu),
+          s.matchAll(/(?:^|\s)#([\p{L}\p{N}_.，！（）-]+(?:\/[\p{L}\p{N}_.，！（）-]+)*)/gu),
           (m) => m[1],
         ),
       ),
@@ -94,7 +94,7 @@
         before = page.older;
         if (before) $("count").textContent = "读取中 · " + items.length;
       } while (before);
-      notes = items;
+      notes = items.sort((a,b)=>b.created.localeCompare(a.created)||b.id-a.id);
       selected.clear();
       $("batch").textContent = "批量加标签";
       ready = true;
@@ -278,7 +278,7 @@
   }
   function tagText(parent,text,append){
     let start=0;
-    for(const match of text.matchAll(/(?:^|\s)#([\p{L}\p{N}_.-]+(?:\/[\p{L}\p{N}_.-]+)*)/gu)){
+    for(const match of text.matchAll(/(?:^|\s)#([\p{L}\p{N}_.，！（）-]+(?:\/[\p{L}\p{N}_.，！（）-]+)*)/gu)){
       const end=match.index+match[0].length, at=end-match[1].length-1;
       append(parent,text.slice(start,at));
       append(el(parent,"span","","journal-tag"),text.slice(at,end));
@@ -833,7 +833,7 @@
           await api("write", payload);
         } catch(error) {
           if(!narrow.matches || !(error instanceof TypeError)) throw error;
-          if(t.length>100 || t.some(tag=>tag.length>128 || !/^[\p{L}\p{N}_.-]+(?:\/[\p{L}\p{N}_.-]+)*$/u.test(tag)) || new Blob([JSON.stringify(payload)]).size>2499900 || payload.text.length>1250000)throw Error("请检查正文长度及标签格式后再保存");
+          if(t.length>100 || t.some(tag=>tag.length>128 || !/^[\p{L}\p{N}_.，！（）-]+(?:\/[\p{L}\p{N}_.，！（）-]+)*$/u.test(tag)) || new Blob([JSON.stringify(payload)]).size>2499900 || payload.text.length>1250000)throw Error("请检查正文长度及标签格式后再保存");
           await JournalOutbox.put(payload);
           queued=true;
         }
@@ -1137,5 +1137,34 @@
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncQueue()});
 
   if (!narrow.matches) memo.focus({preventScroll:true});
+  const transfer=$("flomo-dialog"), source=$("flomo-file"), outcome=$("flomo-status");
+  const confirmImport=$("flomo-submit");
+  $("flomo-open").onclick=()=>transfer.showModal();
+  $("flomo-close").onclick=()=>transfer.close();
+  async function transferFile(commit){
+    const file=source.files[0];
+    confirmImport.hidden=true;
+    if(!file)return;
+    source.disabled=true;
+    outcome.textContent=commit?"正在导入并校验…":"正在核对导出文件…";
+    try{
+      const response=await fetch("/quick-notes",{method:"POST",body:file,cache:"no-store",
+        headers:{"X-CSRF-Token":root.dataset.key,"X-Flomo":commit?"import":"preview"}});
+      if(response.redirected || [401,403].includes(response.status))throw Error("请重新登录后再导入");
+      if(!response.ok)throw Error(response.status===413?"文件过大，请改选解压后的 HTML（仅正文）":"导入失败，请检查导出文件或重新尝试");
+      const r=await response.json();
+      outcome.textContent=commit?
+        "共 "+r.total+" 条，新增 "+r.added+" 条，已导入跳过 "+r.skipped+" 条，与原文一致 "+r.verified+" 条，图片 "+r.images+" 张。":
+        "共 "+r.total+" 条，图片 "+r.images+" 张，已导入 "+r.skipped+" 条。"+r.first+" 至 "+r.last;
+      if(commit){
+        source.value="";
+        await load();
+      }else confirmImport.hidden=false;
+    }catch(e){outcome.textContent=e.message}
+    finally{source.disabled=false}
+  }
+  source.onchange=()=>transferFile(false);
+  confirmImport.onclick=()=>transferFile(true);
+  if(new URLSearchParams(location.search).get("import")==="flomo")transfer.showModal();
   load().then(syncQueue);
 })();

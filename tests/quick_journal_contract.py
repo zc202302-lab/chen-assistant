@@ -1,5 +1,6 @@
 """Run against an isolated encrypted store, never the application database."""
 
+import base64
 import sys
 import sqlite3
 from pathlib import Path
@@ -65,6 +66,26 @@ def test_journal():
             assert secret.encode() not in db.read_bytes()
 
 
+def test_flomo():
+    with TemporaryDirectory() as folder:
+        db = Path(folder) / "journal.sqlite"
+        key = Fernet.generate_key().decode()
+        source = """<div class="memo" data-tags='["样例","样例/标签（甲）"]'>
+          <div class="time">2021-01-02 15:04:05</div>
+          <div class="content"><p>测试<strong>文字</strong></p><ol><li><p>第二行</p></li></ol></div>
+          <div class="files"></div></div>"""
+        payload = {"source": base64.b64encode(source.encode()).decode()}
+        assert run(db,key,"flomo_preview",payload)["added"] == 0
+        assert run(db,key,"flomo_import",payload)["verified"] == 1
+        assert run(db,key,"flomo_import",payload)["skipped"] == 1
+        item, = run(db,key,"page",{"before":100})["items"]
+        assert item["text"] == "测试文字\n1. 第二行"
+        assert item["created"] == "2021-01-02 15:04:05"
+        assert item["tags"] == ["样例/标签（甲）"]
+        assert "测试文字".encode() not in db.read_bytes()
+
+
 if __name__ == "__main__":
+    test_flomo()
     test_journal()
     print("journal OK")
