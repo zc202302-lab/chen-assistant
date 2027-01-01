@@ -1488,5 +1488,13 @@
     area.addEventListener("beforeinput",area.handleInput);
   }
   formatting(memo,$("editor"));
-  load().then(syncQueue);
+  // The browser can report online before network requests recover. Recheck
+  // the outbox after startup without waiting a full minute or racing a write.
+  load().then(syncQueue).finally(()=>{
+    for(const delay of [900,3000,7000])setTimeout(async()=>{
+      if(document.hidden||activeCard||syncing||busy||loading||!navigator.onLine)return;
+      if(!ready)await load();
+      if(!$("queue").hidden)await syncQueue();
+    },delay);
+  });
 })();
