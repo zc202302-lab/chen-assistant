@@ -428,13 +428,61 @@
       .slice(0, 5);
   }
   const meta = (n) => ({ id: n.id, rev: n.rev, tags: n.tags, star: n.star });
+  // Track the note identity across feed redraws. A touchmove alone is
+  // not a scroll: iOS can emit one even during an ordinary tap.
+  const tapExclusions="button,a,img,input,textarea,select,label,summary,[role=button],[contenteditable=true]";
+  let firstTap=null, contact=null;
+  function cancelTaps(){firstTap=contact=null}
+  function tapBlocked(){
+    return activeCard||selected.size||root.classList.contains("writing")||
+      root.classList.contains("drawer")||document.hidden;
+  }
+  feed.addEventListener("touchstart",e=>{
+    const card=e.target.closest("article[data-note]");
+    if(!card||e.touches.length!==1||tapBlocked()||e.target.closest(tapExclusions)){
+      cancelTaps();return;
+    }
+    const t=e.touches[0];
+    contact={id:t.identifier,x:t.clientX,y:t.clientY,time:performance.now(),
+      scroll:scrollY,card,target:e.target};
+  },{passive:true});
+  function moved(t){
+    return !contact||!t||t.identifier!==contact.id||
+      Math.hypot(t.clientX-contact.x,t.clientY-contact.y)>14||
+      Math.abs(scrollY-contact.scroll)>4;
+  }
+  feed.addEventListener("touchmove",e=>{
+    if(e.touches.length!==1||moved(e.touches[0]))cancelTaps();
+  },{passive:true});
+  feed.addEventListener("touchcancel",cancelTaps,{passive:true});
+  feed.addEventListener("touchend",e=>{
+    const t=e.changedTouches[0],now=performance.now();
+    if(e.touches.length||moved(t)||tapBlocked()||now-contact.time>400){
+      cancelTaps();return;
+    }
+    const {card,target,x,y,time,scroll}=contact;
+    contact=null;
+    const key=card.dataset.note;
+    if(!firstTap||firstTap.key!==key||time-firstTap.time>440||
+       Math.abs(scroll-firstTap.scroll)>4||Math.hypot(x-firstTap.x,y-firstTap.y)>38){
+      firstTap={key,x,y,time:now,scroll};return;
+    }
+    cancelTaps();
+    if(e.cancelable)e.preventDefault();
+    card.ondblclick({target,clientX:t.clientX,clientY:t.clientY});
+  },{passive:false});
+  document.addEventListener("visibilitychange",cancelTaps);
+  document.addEventListener("touchstart",e=>{
+    if(!feed.contains(e.target))cancelTaps();
+  },{passive:true,capture:true});
+
   function card(p, n, nested = false) {
     let a = el(p, "article"),
       h = el(a, "div", "", "row");
     a.dataset.note=String(n.id);
     a.ondblclick = (event) => {
-      if(narrow.matches && selected.size) return;
-      if(event.target.closest("article")!==a || event.target.closest("button,a,img,input,textarea,select,label")) return;
+      if(tapBlocked())return;
+      if(event.target.closest("article")!==a || event.target.closest(tapExclusions)) return;
       const body=event.target.closest(".body");
       let offset=n.text.length;
       if(body){
@@ -449,23 +497,10 @@
           offset=prefix.toString().replace(/\r\n?/g,"\n").length;
         }
       }
+      cancelTaps();
       window.getSelection()?.removeAllRanges();
       edit(n,a,offset);
     };
-    if(narrow.matches){
-      let lastTap;
-      a.addEventListener("touchend",event=>{
-        if(event.touches.length || activeCard || selected.size || root.classList.contains("writing")
-            || !event.target.closest(".body") || event.target.closest("article")!==a)return;
-        const {clientX,clientY}=event.changedTouches[0],now=performance.now();
-        if(lastTap && now-lastTap.time<340 && Math.hypot(clientX-lastTap.x,clientY-lastTap.y)<22){
-          if(event.cancelable)event.preventDefault();
-          lastTap=null;
-          a.ondblclick({target:event.target,clientX,clientY});
-        }else lastTap={time:now,x:clientX,y:clientY};
-      },{passive:false});
-      a.addEventListener("touchmove",()=>{lastTap=null},{passive:true});
-    }
     if (!nested) {
       let check = el(h, "input");
       check.type = "checkbox";
@@ -638,7 +673,8 @@
   }
   const editDrafts=new Map();
   function edit(n,a,offset=n.text.length) {
-    if (busy || loading || photoBusy || activeCard) return;
+    if(activeCard)return;
+    if(photoBusy||busy)return notify("正在保存，请稍后再试");
     activeCard=a;
     const form=blankEditor.cloneNode(true), fields={};
     const draftId=n.id+":"+n.rev;
@@ -705,7 +741,9 @@
       for(const peer of locked)peer.inert=false;
       fitObserver.unobserve(area);
       activeCard=null;
-      panel.remove();scrollTo(0,originY);
+      panel.remove();
+      if(ready&&notes.find(item=>item.id===n.id)!==n)render();
+      scrollTo(0,originY);
     }
     cancel.onclick=()=>{
       if(busy||photoBusy)return;
@@ -1164,6 +1202,7 @@
       if(!narrow.matches || root.classList.contains("writing") || activeCard || e.target.closest("button,input,img,a,textarea,article")!==card)return;
       start=e;
       hold=setTimeout(()=>{
+        cancelTaps();
         window.getSelection()?.removeAllRanges();
         check.click();
       },550);

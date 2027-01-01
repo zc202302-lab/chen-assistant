@@ -120,6 +120,39 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator('#feed article').count()==0
             page.tap('#search-back')
             page.wait_for_selector('#feed article')
+            # Exercise actual touch delivery in addition to the native dblclick path.
+            page.set_viewport_size({'width':390,'height':844})
+            note=page.locator('#feed .body').first
+            note.tap()
+            assert not page.locator('.focus-layer').count()
+            note.tap()
+            page.wait_for_selector('#edit-memo')
+            assert page.evaluate("document.activeElement.id==='edit-memo'")
+            page.tap('#edit-cancel')
+            page.evaluate("""() => {
+              const card=document.querySelector('#feed article');
+              const body=card.querySelector('.body');
+              const r=body.getBoundingClientRect();
+              function tap(target,dx,move=0,stop='touchend'){
+                function send(type,x){
+                  const t=new Touch({identifier:1,target,clientX:r.left+x,clientY:r.top+10});
+                  target.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,
+                    touches:type==='touchend'||type==='touchcancel'?[]:[t],changedTouches:[t]}));
+                }
+                send('touchstart',dx);
+                if(move)send('touchmove',dx+move);
+                send(stop,dx+move);
+              }
+              tap(body,40);tap(body,40,35);tap(body,40);
+              if(document.querySelector('#edit-memo'))throw Error('drag opened editor');
+              tap(body,40,0,'touchcancel');tap(body,40);
+              if(document.querySelector('#edit-memo'))throw Error('cancel opened editor');
+              tap(card.querySelector('button'),40);tap(body,40,4);
+              if(document.querySelector('#edit-memo'))throw Error('button opened editor');
+              tap(card,68,4);
+              if(!document.querySelector('#edit-memo'))throw Error('small motion lost second tap');
+            }""")
+            page.tap('#edit-cancel')
             page.tap('#feed .actions')
             page.locator('#feed :popover-open button').first.click()
             page.wait_for_selector('#edit-memo')

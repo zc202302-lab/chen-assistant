@@ -438,3 +438,5 @@ html:has(.focus-layer),body:has(.focus-layer){overflow:hidden;overscroll-behavio
  #journal .focus-layer #edit-editor,#journal.writing #dock{animation:none;overflow-anchor:none}
  #journal .rich-note{overflow-anchor:none;scroll-behavior:auto}
 }
+
+#journal #feed article[data-note]{touch-action:manipulation}
