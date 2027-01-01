@@ -405,3 +405,26 @@ html:has(.focus-layer),body:has(.focus-layer){overflow:hidden;overscroll-behavio
  #journal #editor #preview:not([hidden]){height:42px;max-width:70px;object-fit:contain}
  #journal .body .rich-line{padding-inline-end:2px}
 }
+
+#journal .focus-layer #edit-editor{box-sizing:border-box}
+#journal #edit-editor #edit-labels:not(.tags-open){display:none}
+#journal #edit-editor #edit-labels.tags-open{position:absolute;bottom:100%;left:0;right:0;z-index:3;padding:8px;background:var(--paper,#fff)}
+#journal .focus-layer #edit-editor #edit-save{font-size:16px;font-weight:500;background:var(--mint,#239963);color:var(--paper,#fff);height:40px}
+#journal .focus-head,#journal.writing #compose-actions{display:flex;justify-content:space-between;align-items:center;flex:none;min-height:34px;padding:0}
+#journal #compose-actions button,#journal .focus-head button,#journal .focus-layer #edit-cancel{display:grid;place-items:center;border:0;background:transparent;color:var(--mint);height:34px;min-height:34px;padding:0 4px;font-size:14px}
+#journal .focus-layer #edit-cancel,#journal #new-fold{font-size:22px;width:34px;padding-bottom:5px}
+#journal:not(.writing) #compose-actions{display:none}
+#journal .focus-layer #edit-editor #edit-memo{position:relative;inset:auto;min-height:36px;flex:1 1 auto;height:auto;overflow:auto;padding:5px 0}
+#journal .focus-layer #edit-editor #edit-preview:not([hidden]){height:42px;max-width:70px;object-fit:contain}
+#journal #edit-editor .note-actions #edit-detach:not([hidden]){position:absolute;bottom:100%;right:0;width:auto;font-size:13px;background:var(--paper);padding:4px}
+@media(max-width:820px){
+ #journal.writing #dock,#journal .focus-layer #edit-editor{
+  box-sizing:border-box;display:flex;flex-direction:column;left:9px;right:9px;bottom:calc(var(--keyboard,0px) + 6px);
+  padding:6px clamp(16px,4.9vw,22px) calc(4px + var(--safe,0px));overflow:hidden;border:1px solid var(--rule)
+ }
+ #journal.writing:not(.full) #dock,#journal .focus-layer:not(.full) #edit-editor{height:var(--sheet);max-height:var(--sheet)}
+ #journal.writing.full #dock,#journal .focus-layer.full #edit-editor{height:calc(var(--room) - 14px);max-height:calc(var(--room) - 14px)}
+ #journal.writing #dock #editor{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;max-height:none}
+ #journal.writing #dock #editor #memo.rich-note{height:auto!important;min-height:36px;max-height:none;flex:1 1 auto;overflow:auto;padding:5px 0}
+ #journal #edit-editor .note-actions{margin:0;padding:4px 0}
+}

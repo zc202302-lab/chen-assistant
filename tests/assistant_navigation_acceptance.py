@@ -113,6 +113,9 @@ with tempfile.TemporaryDirectory() as tmp:
             expect(page.locator('#edit-save')).to_be_in_viewport(ratio=1)
             assert page.locator('#edit-editor').bounding_box()['y']>55
             assert page.locator('#edit-editor [title="圆点"] svg').is_visible()
+            page.tap('#edit-expand')
+            assert page.locator('#edit-expand').inner_text()=='缩小'
+            page.tap('#edit-expand')
             page.tap('#edit-cancel')
             page.set_viewport_size({'width':390,'height':844})
             page.locator('#feed article .body').dblclick()
@@ -120,6 +123,11 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.evaluate("document.activeElement.id==='edit-memo'")
             page.fill('#edit-memo','#学习')
             page.locator('#edit-suggest').get_by_text('项目/学习',exact=True).tap()
+            assert page.evaluate("document.querySelector('#edit-memo').value")=='#项目/学习 '
+            page.touchscreen.tap(80,90)
+            assert not page.locator('.focus-layer').count()
+            page.locator('#feed article .body').dblclick()
+            page.wait_for_selector('#edit-memo')
             assert page.evaluate("document.querySelector('#edit-memo').value")=='#项目/学习 '
             page.fill('#edit-memo','#项目/学习\n修改成功\n## 小标题\n**加粗**')
             assert page.locator('#edit-memo strong').inner_text()=='加粗'

@@ -298,52 +298,22 @@
     shell.setAttribute("aria-label","编辑笔记");
     shell.append(form);
     const head=el(form,"div","","focus-head");
+    form.prepend(head);
     head.append(cancel);
     cancel.textContent="⌄";
-    cancel.setAttribute("aria-label","退出编辑");
-    el(head,"time",n.created);
+    cancel.setAttribute("aria-label","收起");
+    const expand=btn(head,"全屏",()=>{});
+    expand.id="edit-expand";
+    wireExpand(expand,shell,area);
     const written=new Set(inline(n.text));
     const extras=n.tags.filter(t=>!written.has(t));
     input.value=extras.join(" ");
     input.hidden=!extras.length;
-    input.placeholder="额外标签，空格分隔";
-    input.setAttribute("aria-label","额外标签");
-    form.append(input);
-    const field=el(form,"div","","focus-text");
-    field.append(area);
-    area.removeAttribute("style");
-    area.placeholder="写下想法…";
-    area.spellcheck=false;
-    const photoRow=el(form,"div","","focus-photo");
-    photoRow.append(preview,detach);
-    const tools=el(form,"div","","focus-tools");
-    function tool(label,name,fn){
-      const button=btn(tools,label,fn);
-      button.setAttribute("aria-label",name);
-      button.title=name;
-      button.onmousedown=e=>e.preventDefault();
-      return button;
-    }
-    function insert(value){
-      area.setRangeText(value,area.selectionStart,area.selectionEnd,"end");
-      area.focus({preventScroll:true});
-
-    }
-    tool("#","插入标签",()=>insert(area.selectionStart && !/\s/.test(area.value[area.selectionStart-1])?" #":"#"));
-    attach.setAttribute("aria-label","添加图片");
-    attach.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg>';
-    tools.append(attach,file);
-    const extra=tool("标签","编辑额外标签",()=>{
-      input.hidden=!input.hidden;
-      extra.setAttribute("aria-expanded",String(!input.hidden));
-      (input.hidden?area:input).focus({preventScroll:true});
-    });
-    extra.className="extra-tags";
-    extra.setAttribute("aria-expanded",String(!input.hidden));
-    tools.append(save);
-    save.textContent="✓";
+    input.classList.toggle("tags-open",!!extras.length);
+    input.setAttribute("aria-label","标签");
+    save.textContent="保存";
     save.setAttribute("aria-label","保存修改");
-    for(const child of [...form.children])if(child.classList.contains("row")) child.remove();
+    area.removeAttribute("style");
     area.focus({preventScroll:true});
     area.setSelectionRange(offset,offset);
     if(tapY!=null&&getSelection().rangeCount){
@@ -671,6 +641,7 @@
     showImage();
     draft();
   }
+  const editDrafts=new Map();
   function edit(n,a,offset=0,tapY) {
     if (busy || loading || photoBusy || activeCard) return;
     activeCard=a;
@@ -704,32 +675,31 @@
       const f=e.clipboardData.files[0];
       if(f?.type.startsWith("image/")){e.preventDefault();picture(f,replacePhoto)}
     };
-    const saved=document.createDocumentFragment();
+
     const originY=scrollY, originTop=a.getBoundingClientRect().top;
     const panel=focusNote(form,fields,n,offset,tapY);
-    if(!panel){
-      const bodyTop=a.querySelector(".body")?.getBoundingClientRect().top;
-      if(bodyTop!=null) form.style.paddingTop=Math.max(0,bodyTop-a.firstElementChild.getBoundingClientRect().top)+"px";
-      while(a.firstChild)saved.append(a.firstChild);
-      a.append(form);
-      a.classList.add("editing");
+    const draftId=n.id+":"+n.rev;
+    const prior=editDrafts.get(draftId)||recall("edit:"+draftId,null);
+    if(prior){
+      area.value=prior.text;
+      input.value=prior.labels;
+      if(prior.photo!==null)replacePhoto(prior.photo);
+      area.setSelectionRange(Math.min(prior.pos,area.value.length));
     }
     formatting(area,form);
     tagHints(area,input,fields.suggest,form);
     panel.shell.addEventListener("click",e=>{if(e.target===panel.shell)cancel.click()});
+    let touchY=null;
+    panel.shell.addEventListener("touchstart",e=>{touchY=e.target===panel.shell?e.touches[0].clientY:null},{passive:true});
+    panel.shell.addEventListener("touchmove",e=>{
+      if(touchY!==null&&Math.abs(e.touches[0].clientY-touchY)>12){touchY=null;cancel.click()}
+    },{passive:true});
     const locked=[];
     for(let node=panel?.shell||a;node!==root;node=node.parentElement)
       for(const peer of node.parentElement.children)
         if(peer!==node && !peer.inert && peer!==$("msg")){
           locked.push(peer);peer.inert=true;
         }
-    if(!panel){
-    area.oninput=()=>fit(area); fit(area);
-    observeWidth(area);
-    if(area.getBoundingClientRect().bottom<80 || area.getBoundingClientRect().top>innerHeight-60) area.scrollIntoView({block:"nearest"});
-    area.focus({preventScroll:true});
-    area.setSelectionRange(offset,offset);
-    }
     function warn(e){e.preventDefault();e.returnValue=""}
     window.addEventListener("beforeunload",warn);
     function close(){
@@ -738,14 +708,14 @@
       for(const peer of locked)peer.inert=false;
       fitObserver.unobserve(area);
       activeCard=null;
-      if(panel){panel.remove();scrollTo(0,originY);return}
-      a.classList.remove("editing");
-      a.replaceChildren(saved);
+      panel.remove();scrollTo(0,originY);
     }
     cancel.onclick=()=>{
       if(busy||photoBusy)return;
-      if(panel && (area.value!==n.text || input.value!==panel.extras.join(" ") || photo!==null)
-          && !confirm("放弃这次修改？"))return;
+      if(area.value!==n.text||input.value!==panel.extras.join(" ")||photo!==null){
+        editDrafts.set(draftId,{text:area.value,labels:input.value,photo,pos:area.selectionStart});
+      }else editDrafts.delete(draftId);
+      remember("edit:"+draftId,editDrafts.get(draftId)||null);
       close();
     };
     save.onclick=()=>mutate(async()=>{
@@ -756,7 +726,9 @@
       form.inert=true;
       try{
         await api("write",{...meta(n),text:area.value,tags:updated,photo});
-        const top=panel?originTop:a.getBoundingClientRect().top;
+        editDrafts.delete(draftId);
+        remember("edit:"+draftId,null);
+        const top=originTop;
         close();
         await load();
         const card=feed.querySelector('[data-note="'+n.id+'"]');
@@ -1126,10 +1098,15 @@
       compose(false);
     }
   },{passive:true});
-  $("expand").onclick=()=>{
-    $("expand").textContent=root.classList.toggle("full")?"缩小":"全屏";
-    memo.focus();
-  };
+  function wireExpand(button,host,area){
+    button.onmousedown=e=>e.preventDefault();
+    button.onclick=()=>{
+      button.textContent=host.classList.toggle("full")?"缩小":"全屏";
+      area.focus({preventScroll:true});
+    };
+  }
+  wireExpand($("expand"),root,memo);
+  $("new-fold").onclick=()=>compose(false);
   $("camera").onclick=()=>{compose(true);$("file").click()};
   function viewport(){
     const v=window.visualViewport;
@@ -1387,8 +1364,7 @@
     const bar=document.createElement("div");
     bar.className="note-format";
     bar.hidden=true;
-    const tools=form.querySelector(".focus-tools");
-    if(tools)tools.before(bar);else area.after(bar);
+
     const attach=form.querySelector('[id$="attach"]');
     const toggle=btn(form,"⋯",()=>{
       const open=bar.hidden;
@@ -1404,7 +1380,7 @@
     row.classList.add("note-actions");
     const save=form.querySelector('[id$="save"]');
     const tags=form.querySelector('[id$="labels"]');
-    if(!tools){
+    {
       const hash=btn(row,"#",()=>{
         const a=area.selectionStart,b=area.selectionEnd;
         area.focus({preventScroll:true});
@@ -1416,15 +1392,12 @@
       attach.setAttribute("aria-label","添加图片");
       attach.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg>';
       const editTags=btn(bar,"标签",()=>{
-        tags.classList.toggle("tags-open");
+        tags.hidden=false;
+        tags.classList.add("tags-open");
         if(tags.classList.contains("tags-open"))tags.focus();else area.focus();
         show(false);
       });
       editTags.onmousedown=e=>e.preventDefault();
-    }else{
-      const extra=tools.querySelector(".extra-tags");
-      extra.addEventListener("click",()=>show(false));
-      bar.append(extra);
     }
     save.before(toggle);
     row.append(bar);
