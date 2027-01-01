@@ -2,6 +2,7 @@
   "use strict";
   const root = document.getElementById("journal"),
     $ = (id) => root.querySelector("#" + id),
+    blankEditor = $("editor").cloneNode(true),
     memo = rich($("memo")),
     labels = $("labels"),
     feed = $("feed"),
@@ -290,13 +291,13 @@
     append(parent,text.slice(start));
   }
 
-  function focusNote(form,fields,n,offset,tapY){
+  function focusNote(form,fields,n){
     const {memo:area,labels:input,save,cancel,attach,detach,preview,file}=fields;
     const shell=el(root,"div","","focus-layer");
     shell.setAttribute("role","dialog");
     shell.setAttribute("aria-modal","true");
     shell.setAttribute("aria-label","编辑笔记");
-    shell.append(form);
+
     const head=el(form,"div","","focus-head");
     form.prepend(head);
     head.append(cancel);
@@ -314,12 +315,6 @@
     save.textContent="保存";
     save.setAttribute("aria-label","保存修改");
     area.removeAttribute("style");
-    area.focus({preventScroll:true});
-    area.setSelectionRange(offset,offset);
-    if(tapY!=null&&getSelection().rangeCount){
-      const box=getSelection().getRangeAt(0).getBoundingClientRect();
-      if(box.height)area.scrollTop+=box.top-tapY;
-    }
     return {shell,extras,remove(){shell.remove()}};
   }
 
@@ -441,7 +436,7 @@
       if(narrow.matches && selected.size) return;
       if(event.target.closest("article")!==a || event.target.closest("button,a,img,input,textarea,select,label")) return;
       const body=event.target.closest(".body");
-      let offset=0;
+      let offset=n.text.length;
       if(body){
         const {clientX:x,clientY:y}=event;
         const point=document.caretPositionFromPoint?.(x,y) ?? document.caretRangeFromPoint?.(x,y);
@@ -455,7 +450,7 @@
         }
       }
       window.getSelection()?.removeAllRanges();
-      edit(n,a,offset,body?event.clientY:undefined);
+      edit(n,a,offset);
     };
     if(narrow.matches){
       let lastTap;
@@ -642,10 +637,12 @@
     draft();
   }
   const editDrafts=new Map();
-  function edit(n,a,offset=0,tapY) {
+  function edit(n,a,offset=n.text.length) {
     if (busy || loading || photoBusy || activeCard) return;
     activeCard=a;
-    const form=$("editor").cloneNode(true), fields={};
+    const form=blankEditor.cloneNode(true), fields={};
+    const draftId=n.id+":"+n.rev;
+    const prior=editDrafts.get(draftId)||recall("edit:"+draftId,null);
     form.querySelectorAll(".note-format,.type-tools,.quick-control").forEach(x=>x.remove());
     for(const elem of [form,...form.querySelectorAll("[id]")]){
       fields[elem.id]=elem;
@@ -656,7 +653,7 @@
     fields.suggest.replaceChildren();
 
     let photo=null;
-    rich(area).value=n.text;
+    rich(area).value=prior?.text??n.text;
     input.value=n.tags.join(" ");
     cancel.hidden=false;
     save.textContent="保存修改";
@@ -677,17 +674,17 @@
     };
 
     const originY=scrollY, originTop=a.getBoundingClientRect().top;
-    const panel=focusNote(form,fields,n,offset,tapY);
-    const draftId=n.id+":"+n.rev;
-    const prior=editDrafts.get(draftId)||recall("edit:"+draftId,null);
+    const panel=focusNote(form,fields,n);
     if(prior){
-      area.value=prior.text;
       input.value=prior.labels;
       if(prior.photo!==null)replacePhoto(prior.photo);
-      area.setSelectionRange(Math.min(prior.pos,area.value.length));
+      offset=Math.min(prior.pos,area.value.length);
     }
     formatting(area,form);
     tagHints(area,input,fields.suggest,form);
+    panel.shell.append(form);
+    area.focus({preventScroll:true});
+    area.setSelectionRange(offset,offset);
     panel.shell.addEventListener("click",e=>{if(e.target===panel.shell)cancel.click()});
     let touchY=null;
     panel.shell.addEventListener("touchstart",e=>{touchY=e.target===panel.shell?e.touches[0].clientY:null},{passive:true});
@@ -1078,7 +1075,18 @@
     root.classList.toggle("writing",open);
     fit(memo);
   }
-  memo.addEventListener("focus",()=>{compose(true)});
+  memo.addEventListener("focus",()=>{
+    if(root.classList.contains("writing"))return;
+    compose(true);
+    if(memo.value)memo.setSelectionRange(memo.value.length);
+  });
+  // Focus during the gesture so iOS can open the keyboard. Do not let a
+  // later synthetic click reposition the caret after the sheet expands.
+  memo.addEventListener("pointerdown",e=>{
+    if(!narrow.matches||root.classList.contains("writing")||!e.isPrimary)return;
+    e.preventDefault();
+    memo.focus({preventScroll:true});
+  });
   // Consume the first outside tap so dismissing a draft never opens a link or menu.
   const outsideComposer=e=> root.classList.contains("writing") &&
     !root.classList.contains("full") && !$("dock").contains(e.target);
@@ -1108,6 +1116,21 @@
   wireExpand($("expand"),root,memo);
   $("new-fold").onclick=()=>compose(false);
   $("camera").onclick=()=>{compose(true);$("file").click()};
+  let viewportFrame=0;
+  function scheduleViewport(){
+    if(viewportFrame)return;
+    viewportFrame=requestAnimationFrame(()=>{
+      viewportFrame=0;
+      viewport();
+      const area=document.activeElement;
+      if(!area?.classList.contains("rich-note"))return;
+      const sel=getSelection();
+      if(!sel.rangeCount||!sel.isCollapsed||!area.contains(sel.anchorNode))return;
+      const box=sel.getRangeAt(0).getBoundingClientRect(),view=area.getBoundingClientRect();
+      if(!box.height&&area.selectionEnd===area.value.length)area.scrollTop=area.scrollHeight;
+      else if(box.height&&box.bottom>view.bottom-4)area.scrollTop+=box.bottom-view.bottom+4;
+    });
+  }
   function viewport(){
     const v=window.visualViewport;
     root.style.setProperty("--keyboard",Math.max(0,innerHeight-(v?.height||innerHeight)-(v?.offsetTop||0))+"px");
@@ -1116,8 +1139,8 @@
     root.style.setProperty("--screen",(v?.height||innerHeight)+"px");
   }
   viewport();
-  window.visualViewport?.addEventListener("resize",viewport);
-  window.visualViewport?.addEventListener("scroll",viewport);
+  window.visualViewport?.addEventListener("resize",scheduleViewport);
+  window.visualViewport?.addEventListener("scroll",scheduleViewport);
   narrow.addEventListener("change",()=>{
     if(!activeCard){drawer(false);search(false);compose(false);render()}
     paint();
@@ -1269,7 +1292,13 @@
       if(document.activeElement!==area)return;
       const r=document.createRange();
       if(!a&&b===value.length&&b)r.selectNodeContents(area);
-      else{r.setStart(...point(a));r.setEnd(...point(b))}
+      else if(a===b&&a===value.length&&area.lastElementChild){
+        r.selectNodeContents(area.lastElementChild);
+        r.collapse(false);
+      }else{
+        r.setStart(...point(a));
+        if(a===b)r.collapse(true);else r.setEnd(...point(b));
+      }
       const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
       const box=r.getBoundingClientRect(),view=area.getBoundingClientRect();
       if(box.height&&box.bottom>view.bottom)area.scrollTop+=box.bottom-view.bottom+4;

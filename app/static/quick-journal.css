@@ -431,3 +431,10 @@ html:has(.focus-layer),body:has(.focus-layer){overflow:hidden;overscroll-behavio
 
 #journal .capture-link{display:block;margin:10px 0 14px;padding:7px 10px;font-size:14px;color:var(--mint,#207754);text-decoration:none;border-radius:10px}
 #journal .capture-link:hover{background:var(--tint,#e8f5ee)}
+
+/* Let the keyboard move the sheet once, without a second translation. */
+@media(max-width:820px){
+ #journal{--sheet:clamp(152px,calc(var(--room)*.68),min(330px,38svh))}
+ #journal .focus-layer #edit-editor,#journal.writing #dock{animation:none;overflow-anchor:none}
+ #journal .rich-note{overflow-anchor:none;scroll-behavior:auto}
+}
