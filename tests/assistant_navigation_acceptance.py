@@ -94,6 +94,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert page.locator('#feed .journal-tag').inner_text()=='#项目/学习'
                 page.tap('#drawer-open')
                 page.wait_for_selector('#tag-list .tagname')
+                row=page.locator('#tag-list .tagline').first
+                assert row.locator('.tag-hash').inner_text()=='#'
+                assert row.locator('button.branch').bounding_box()['x']>row.locator('.tagname').bounding_box()['x']
                 page.tap('#drawer-close')
             page.tap('#search-open')
             page.fill('#query','不存在')
@@ -116,6 +119,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.fill('#edit-memo','#项目/学习\n修改成功')
             page.tap('#edit-save')
             page.locator('#feed .body').filter(has_text='修改成功').wait_for()
+            assert not page.locator('#msg').is_visible()
             assert journal_items[0]['tags']==['项目/学习']
             page.tap('#memo')
             page.fill('#memo','离线记录 #笔记')
@@ -141,7 +145,7 @@ with tempfile.TemporaryDirectory() as tmp:
             page.wait_for_selector('#offline-journal')
             page.fill('textarea','离线重开')
             page.tap('#store')
-            page.get_by_text('已保存到设备').wait_for()
+            page.get_by_text('待联网同步').wait_for()
             ctx.set_offline(False)
             page.wait_for_selector('#feed article:nth-child(3)')
             assert len(writes)==len(set(writes))==2

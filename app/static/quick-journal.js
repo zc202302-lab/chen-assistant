@@ -92,7 +92,7 @@
           items.push(n);
         }
         before = page.older;
-        if (before) $("count").textContent = "读取中 · " + items.length;
+        if (before && !notes.length) $("count").textContent = "读取中 · " + items.length;
       } while (before);
       notes = items.sort((a,b)=>b.created.localeCompare(a.created)||b.id-a.id);
       selected.clear();
@@ -163,17 +163,10 @@
     function line(box,t,depth=0) {
       const row = el(box,"div","","tagline"), isPin = pins.includes(t);
       row.classList.toggle("chosen",current===t);
-      row.style.paddingLeft = Math.min(depth,6)*16+"px";
+      row.style.paddingLeft = Math.min(depth,6)*12+"px";
       row.classList.toggle("ancestor",current.startsWith(t+"/"));
       const branch = box===tree && children.has(t);
-      if (branch) {
-        const toggle=btn(row,"",()=>{
-          if (expanded.has(t)) expanded.delete(t); else expanded.add(t);
-          directory();
-        },"branch");
-        toggle.setAttribute("aria-expanded",String(expanded.has(t)));
-        toggle.setAttribute("aria-label","展开或折叠 "+t);
-      } else el(row,"span","#","branch");
+      el(row,"span","#","tag-hash").setAttribute("aria-hidden","true");
       const label = box===tree?t.split("/").pop():t;
       const choose=btn(row,label,()=>{
         $("tag").value=current===t?"":t;
@@ -185,6 +178,16 @@
         if(root.getBoundingClientRect().top<0) root.scrollIntoView({block:"start"});
       },"tagname");
       choose.title=t; choose.setAttribute("aria-pressed",String(current===t));
+      if (branch) {
+        const toggle=btn(row,"",()=>{
+          if (expanded.has(t)) expanded.delete(t); else expanded.add(t);
+          const keyboard=toggle.matches(":focus-visible");
+          directory();
+          if(keyboard) [...tree.querySelectorAll("button.branch")].find(b=>b.ariaLabel===toggle.ariaLabel)?.focus({preventScroll:true});
+        },"branch");
+        toggle.setAttribute("aria-expanded",String(expanded.has(t)));
+        toggle.setAttribute("aria-label","展开或折叠 "+t);
+      } else el(row,"span","","branch").setAttribute("aria-hidden","true");
       const end=el(row,"div","","tag-end");
       el(end,"small",String(counts.get(t)||0));
       const menu=options(end,"标签操作 "+t);
@@ -287,7 +290,7 @@
     append(parent,text.slice(start));
   }
 
-  function focusNote(form,fields,n,offset){
+  function focusNote(form,fields,n,offset,tapY){
     const {memo:area,labels:input,save,cancel,attach,detach,preview,file}=fields;
     const shell=el(root,"div","","focus-layer");
     shell.setAttribute("role","dialog");
@@ -361,7 +364,13 @@
       if(!shell.isConnected)return;
       mirror.textContent=area.value.slice(0,area.selectionStart);
       const marker=el(mirror,"span","\u200b");
-      area.scrollTop=Math.max(0,marker.offsetTop-area.clientHeight/2);
+      const line=parseFloat(getComputedStyle(area).lineHeight);
+      const top=marker.offsetTop, height=area.clientHeight;
+      const inset=Math.min(line,Math.max(0,(height-line)/2));
+      const preferred=tapY==null ? area.scrollTop : top-(tapY-area.getBoundingClientRect().top-line/2);
+      tapY=undefined;
+      // Keep the current line still while the keyboard changes viewport height.
+      area.scrollTop=Math.max(0,top+line+inset-height,Math.min(preferred,top-inset));
       paintText();
     }
     reveal();
@@ -457,7 +466,7 @@
         }
       }
       window.getSelection()?.removeAllRanges();
-      edit(n,a,offset);
+      edit(n,a,offset,body?event.clientY:undefined);
     };
     if(narrow.matches){
       let lastTap;
@@ -515,7 +524,6 @@
     btn(ops, "复制", async () => {
       try {
         await navigator.clipboard.writeText(n.text);
-        notify("正文已复制");
       } catch {
         notify("请手动选中正文复制");
       }
@@ -644,7 +652,7 @@
     showImage();
     draft();
   }
-  function edit(n,a,offset=0) {
+  function edit(n,a,offset=0,tapY) {
     if (busy || loading || photoBusy || activeCard) return;
     activeCard=a;
     const form=$("editor").cloneNode(true), fields={};
@@ -678,8 +686,10 @@
     };
     const saved=document.createDocumentFragment();
     const originY=scrollY, originTop=a.getBoundingClientRect().top;
-    const panel=narrow.matches?focusNote(form,fields,n,offset):null;
+    const panel=narrow.matches?focusNote(form,fields,n,offset,tapY):null;
     if(!panel){
+      const bodyTop=a.querySelector(".body")?.getBoundingClientRect().top;
+      if(bodyTop!=null) form.style.paddingTop=Math.max(0,bodyTop-a.firstElementChild.getBoundingClientRect().top)+"px";
       while(a.firstChild)saved.append(a.firstChild);
       a.append(form);
       a.classList.add("editing");
@@ -693,7 +703,7 @@
     if(!panel){
     area.oninput=()=>fit(area); fit(area);
     observeWidth(area);
-    if(area.getBoundingClientRect().bottom<80 || area.getBoundingClientRect().top>innerHeight-60) area.scrollIntoView({block:"center"});
+    if(area.getBoundingClientRect().bottom<80 || area.getBoundingClientRect().top>innerHeight-60) area.scrollIntoView({block:"nearest"});
     area.focus({preventScroll:true});
     area.setSelectionRange(offset,offset);
     }
@@ -727,7 +737,6 @@
         await load();
         const card=feed.querySelector('[data-note="'+n.id+'"]');
         if(card) window.scrollBy(0,card.getBoundingClientRect().top-top);
-        notify("已保存");
       }finally{form.inert=false}
     });
     form.onkeydown=e=>{
@@ -841,15 +850,13 @@
         reset();
         if(narrow.matches) compose(false);
         if(queued){
-          notify("已保存在此设备，待联网同步");
           setTimeout(syncQueue,0);
         } else {
-          notify("已保存");
           await load();
         }
       } finally {
         $("editor").inert = false;
-        if(!narrow.matches) memo.focus();
+        if(!narrow.matches) memo.focus({preventScroll:true});
       }
     });
   root.addEventListener("keydown", (e) => {
@@ -1099,7 +1106,7 @@
   feed.addEventListener("touchend",e=>{
     const t=e.changedTouches[0];
     if(pull && t.clientY-pull.clientY>90 && Math.abs(t.clientX-pull.clientX)<65 && !busy && !loading && !activeCard){
-      notify("正在刷新…");load().then(()=>{if(ready)notify("已刷新")});
+      load();
     }
     pull=null;
   });
@@ -1123,12 +1130,11 @@
       }
       $("queue").hidden=true;
       if(sent){
-        notify("离线笔记已同步");
         if(!activeCard && !busy && !loading)await load();
       }
     }catch(e){
       if(!$("queue").hidden)$("queue").textContent="同步未完成 · 点击重试";
-      if(!$("queue").hidden)notify(e.message);
+      if(!$("queue").hidden && document.activeElement===$("queue"))notify(e.message);
     }finally{syncing=false}
   }
   $("queue").onclick=syncQueue;
