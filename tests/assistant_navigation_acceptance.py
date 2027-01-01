@@ -122,6 +122,23 @@ with tempfile.TemporaryDirectory() as tmp:
             assert not page.locator('#msg').is_visible()
             assert journal_items[0]['tags']==['项目/学习']
             page.tap('#memo')
+            memo=page.locator('#memo')
+            memo.fill('1. 计划')
+            memo.press('End')
+            memo.press('Enter')
+            assert memo.input_value()=='1. 计划\n2. '
+            memo.press('Tab')
+            assert memo.input_value().endswith('\n  2. ')
+            memo.press('Enter')
+            assert memo.input_value()=='1. 计划\n'
+            memo.fill('标题')
+            memo.press('Control+a')
+            page.tap('#editor .note-format [title="一级标题"]')
+            assert memo.input_value()=='# 标题'
+            memo.fill('中文')
+            memo.press('Control+a')
+            memo.press('Control+b')
+            assert memo.input_value()=='**中文**'
             page.fill('#memo','离线记录 #笔记')
             page.tap('#expand')
             page.tap('#expand')
