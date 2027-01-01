@@ -131,7 +131,11 @@ with tempfile.TemporaryDirectory() as tmp:
             page.tap('#editor .type-tools')
             assert page.locator('#editor .note-format').is_visible()
             page.tap('#editor .type-tools')
-            memo.fill('普通文字')
+            page.tap('#editor [title="加粗"]')
+            page.keyboard.insert_text('预设粗体')
+            assert memo.locator('strong').inner_text()=='预设粗体'
+            memo.press('Control+a')
+            page.keyboard.insert_text('普通文字')
             memo.press('End')
             memo.press('Enter')
             assert memo.evaluate('e=>e.value')=='普通文字\n'
@@ -144,8 +148,20 @@ with tempfile.TemporaryDirectory() as tmp:
             assert memo.evaluate('e=>e.value').endswith('\n  2. ')
             memo.press('Enter')
             assert memo.evaluate('e=>e.value')=='1. 计划\n'
+            memo.fill('1. 第一项')
+            memo.press('End')
+            memo.press('Enter')
+            memo.press('Backspace')
+            page.keyboard.insert_text('补充说明')
+            assert memo.evaluate('e=>e.value')=='1. 第一项\n\t补充说明'
+            assert memo.locator('.note-detail').inner_text().strip()=='补充说明'
+            memo.press('Enter')
+            page.tap('#editor [title="编号"]')
+            page.keyboard.insert_text('第二项')
+            assert memo.evaluate('e=>e.value')=='1. 第一项\n\t补充说明\n2. 第二项'
             memo.fill('标题')
             memo.press('Control+a')
+            page.tap('#editor .type-tools')
             page.tap('#editor .note-format [title="一级标题"]')
             assert memo.evaluate('e=>e.value')=='# 标题'
             assert memo.inner_text().strip()=='标题'

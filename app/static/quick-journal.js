@@ -333,12 +333,12 @@
     attach.setAttribute("aria-label","添加图片");
     attach.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg>';
     tools.append(attach,file);
-    tool("☷","插入列表项",()=>insert((area.selectionStart && area.value[area.selectionStart-1]!=="\n"?"\n":"")+"• "));
     const extra=tool("标签","编辑额外标签",()=>{
       input.hidden=!input.hidden;
       extra.setAttribute("aria-expanded",String(!input.hidden));
       (input.hidden?area:input).focus({preventScroll:true});
     });
+    extra.className="extra-tags";
     extra.setAttribute("aria-expanded",String(!input.hidden));
     tools.append(save);
     save.textContent="✓";
@@ -366,16 +366,24 @@
     function hide(p,t){el(p,"span",t).hidden=true}
     // Keep source characters in Range.toString() for double-tap offsets.
     const lines=text.split("\n");
+    let markerWidth="1.6em";
     lines.forEach((line,i)=>{
       if(i)hide(b,"\n");
       const m=line.match(/^([ \t]*)(#{1,2}|>|•|☐|☑|\d{1,8}[.．、])(?: |(?<=、))/);
       const block=el(b,"div","","rich-line");
+      const detail=/^( *)\t/.exec(line);
+      if(!m&&detail){
+        block.classList.add("note-detail");
+        block.style.paddingInlineStart="calc("+markerWidth+" + "+Math.min(16,detail[1].length)*.55+"em)";
+        hide(block,detail[0]);line=line.slice(detail[0].length);
+      }
       if(m){
         const token=m[2],title=token.startsWith("#");
         block.classList.add(title?"note-h"+token.length:token===">"?"note-quote":"note-item");
         block.style.marginInlineStart=Math.min(16,m[1].length)*.55+"em";
         block.style.setProperty("--indent",block.style.marginInlineStart);
         if(token.length>2)block.style.setProperty("--marker",(token.length*.7+.6)+"em");
+        if(/^\d/.test(token))markerWidth=block.style.getPropertyValue("--marker")||"1.6em";
         hide(block,m[1]);
         if(title||token===">")hide(block,token+" ");
         else el(block,"span",m[0].slice(m[1].length),"note-marker");
@@ -392,6 +400,7 @@
       }
       plain(block,line.slice(pos));
       if(!line){block.append(document.createTextNode(""));el(block,"br")}
+      else if(/(\*\*|~~)$/.test(line))block.append(document.createTextNode(""));
     });
   }
   function body(parent, text) {
@@ -664,7 +673,7 @@
     if (busy || loading || photoBusy || activeCard) return;
     activeCard=a;
     const form=$("editor").cloneNode(true), fields={};
-    form.querySelectorAll(".note-format,.type-tools").forEach(x=>x.remove());
+    form.querySelectorAll(".note-format,.type-tools,.quick-control").forEach(x=>x.remove());
     for(const elem of [form,...form.querySelectorAll("[id]")]){
       fields[elem.id]=elem;
       elem.id="edit-"+elem.id;
@@ -695,7 +704,7 @@
     };
     const saved=document.createDocumentFragment();
     const originY=scrollY, originTop=a.getBoundingClientRect().top;
-    const panel=narrow.matches?focusNote(form,fields,n,offset,tapY):null;
+    const panel=focusNote(form,fields,n,offset,tapY);
     if(!panel){
       const bodyTop=a.querySelector(".body")?.getBoundingClientRect().top;
       if(bodyTop!=null) form.style.paddingTop=Math.max(0,bodyTop-a.firstElementChild.getBoundingClientRect().top)+"px";
@@ -858,7 +867,7 @@
         }
         clearEditor();
         reset();
-        if(narrow.matches) compose(false);
+        compose(false);
         if(queued){
           setTimeout(syncQueue,0);
         } else {
@@ -866,7 +875,7 @@
         }
       } finally {
         $("editor").inert = false;
-        if(!narrow.matches) memo.focus({preventScroll:true});
+        
       }
     });
   root.addEventListener("keydown", (e) => {
@@ -879,7 +888,7 @@
       e.preventDefault();
       $("save").click();
     }
-    if (e.key === "Escape") memo.blur();
+    if (e.key === "Escape") compose(false);
   });
   function reset() {
     for (let id of ["query",...filterIds])
@@ -1027,14 +1036,15 @@
     if(!open){
       if($("dock").contains(document.activeElement))document.activeElement.blur();
       root.classList.remove("full");
+      memo.closeTools?.();
       $("expand").textContent="全屏";
     }
     root.classList.toggle("writing",open);
     fit(memo);
   }
-  memo.addEventListener("focus",()=>{if(narrow.matches)compose(true)});
+  memo.addEventListener("focus",()=>{compose(true)});
   // Consume the first outside tap so dismissing a draft never opens a link or menu.
-  const outsideComposer=e=>narrow.matches && root.classList.contains("writing") &&
+  const outsideComposer=e=> root.classList.contains("writing") &&
     !root.classList.contains("full") && !$("dock").contains(e.target);
   document.addEventListener("click",e=>{
     if(!outsideComposer(e))return;
@@ -1153,7 +1163,7 @@
   addEventListener("online",syncQueue);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncQueue()});
 
-  if (!narrow.matches) memo.focus({preventScroll:true});
+  
   const transfer=$("flomo-dialog"), source=$("flomo-file"), outcome=$("flomo-status");
   const confirmImport=$("flomo-submit");
   $("flomo-open").onclick=()=>transfer.showModal();
@@ -1316,8 +1326,9 @@
     const tools=form.querySelector(".focus-tools");
     if(tools)tools.before(bar);else area.after(bar);
     const attach=form.querySelector('[id$="attach"]');
-    const toggle=btn(form,"Aa",()=>{
+    const toggle=btn(form,"⋯",()=>{
       const open=bar.hidden;
+      tags.classList.remove("tags-open");
       area.focus({preventScroll:true});
       show(open);
     },"type-tools");
@@ -1325,7 +1336,34 @@
     toggle.type="button";
     toggle.setAttribute("aria-label","文字排版");
     toggle.onmousedown=e=>e.preventDefault();
-    attach.before(toggle);
+    const row=attach.parentElement;
+    row.classList.add("note-actions");
+    const save=form.querySelector('[id$="save"]');
+    const tags=form.querySelector('[id$="labels"]');
+    if(!tools){
+      const hash=btn(row,"#",()=>{
+        const a=area.selectionStart,b=area.selectionEnd;
+        area.focus({preventScroll:true});
+        area.replaceRich(a&&!/\s/.test(area.value[a-1])?" #":"#",a,b);
+      },"quick-control");
+      hash.setAttribute("aria-label","插入标签");
+      hash.onmousedown=e=>e.preventDefault();
+      attach.before(hash);
+      attach.setAttribute("aria-label","添加图片");
+      attach.innerHTML='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="1"/><path d="m4 18 5-5 3 3 4-5 5 5"/></svg>';
+      const editTags=btn(bar,"标签",()=>{
+        tags.classList.toggle("tags-open");
+        if(tags.classList.contains("tags-open"))tags.focus();else area.focus();
+        show(false);
+      });
+      editTags.onmousedown=e=>e.preventDefault();
+    }else{
+      const extra=tools.querySelector(".extra-tags");
+      extra.addEventListener("click",()=>show(false));
+      bar.append(extra);
+    }
+    save.before(toggle);
+    row.append(bar);
     const list=/^([ \t]*)(•|-|\d{1,8}[.．、]|☐|☑|>)(?:[ \t]|(?<=、))/;
     function replace(from,to,value,start=from+value.length,end=start){
       area.focus({preventScroll:true});
@@ -1345,13 +1383,27 @@
       const right=s.indexOf("\n",b>a&&s[b-1]==="\n"?b-1:b);
       const end=right<0?s.length:right;
       const lines=s.slice(left,end).split("\n");
+      let first=1;
+      if(kind==="1."){
+        const previous=s.slice(0,left).split("\n");
+        const level=lines[0].match(/^ */)[0];
+        for(let n=previous.length-2;n>=0;n--){
+          const row=previous[n];
+          if(!row.trim())break;
+          if(row.startsWith(level+"\t")||row.startsWith(level+"  "))continue;
+          const number=row.match(/^( *)(\d+)[.．、]/);
+          if(number&&number[1]===level)first=Number(number[2])+1;
+          break;
+        }
+      }
       const result=lines.map((line,i)=>{
+        if(kind==="1.")line=line.replace(/^( *)\t/,"$1");
         if(kind==="→")return "  "+line;
         if(kind==="←")return line.replace(/^(  ?|\t)/,"");
         const indent=line.match(/^[ \t]*/)[0];
         const t=line.slice(indent.length);
         if(kind==="☐"&&/^[☐☑] /.test(t))return indent+(t[0]==="☐"?"☑":"☐")+t.slice(1);
-        const prefix=({"H1":"# ","H2":"## ","1.":(i+1)+". "})[kind]||kind+" ";
+        const prefix=({"H1":"# ","H2":"## ","1.":(i+first)+". "})[kind]||kind+" ";
         if(t.startsWith(prefix)||kind==="1."&&/^\d+[.、] /.test(t))return indent+t.slice(t.indexOf(" ")+1);
         return indent+prefix+t.replace(/^(?:#{1,2}|•|-|\d{1,8}[.、]|☐|☑|>) /,"");
       }).join("\n");
@@ -1360,35 +1412,61 @@
       replace(left,end,result,a===b?cursor:left,a===b?cursor:left+result.length);
     }
     for(const [k,name] of Object.entries({B:"加粗",H1:"一级标题",H2:"二级标题","1.":"编号","•":"圆点","→":"增加缩进","←":"减少缩进","☐":"待办或切换完成",">":"引用",S:"删除线"})){
-      const button=btn(bar,k,()=>action(k));
+      const common=k==="B"||k==="1.";
+      const button=btn(bar,common?k:name,()=>{action(k);show(false)},common?"quick-control":"");
+      if(common){
+        toggle.before(button);
+        if(k==="1.")button.innerHTML='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12M2 4h1v5M2 14q3-2 3 1l-3 4h3"/></svg>';
+      }
       button.type="button";
       button.title=name;
       button.setAttribute("aria-label",name);
       button.onmousedown=e=>e.preventDefault();
     }
-    function show(force){
-      const selected=area.selectionStart!==area.selectionEnd;
-      bar.hidden=document.activeElement!==area||!(typeof force==="boolean"?force:selected);
-      toggle.setAttribute("aria-expanded",String(!bar.hidden));
-      if(bar.hidden||narrow.matches)return;
-      const r=getSelection().rangeCount?getSelection().getRangeAt(0).getBoundingClientRect():area.getBoundingClientRect();
-      bar.style.left=Math.max(6,Math.min(innerWidth-bar.offsetWidth-6,r.left))+"px";
-      bar.style.top=Math.max(4,Math.min(innerHeight-48,r.top>50?r.top-46:r.bottom+3))+"px";
+    function show(open=false){
+      bar.hidden=!open;
+      toggle.setAttribute("aria-expanded",String(open));
     }
-    for(const event of ["select","focus","keyup","pointerup","input"])area.addEventListener(event,show);
-    show();
-    area.addEventListener("blur",()=>setTimeout(()=>{if(!bar.contains(document.activeElement))show()},180));
+    area.closeTools=()=>{show(false);tags.classList.remove("tags-open")};
+    area.addEventListener("pointerdown",()=>show(false));
+    area.addEventListener("input",()=>show(false));
+    show(false);
     function enter(e){
       const a=area.selectionStart,s=area.value,left=s.slice(0,a).lastIndexOf("\n")+1;
+      const closing=s.slice(a,a+2);
+      if(a===area.selectionEnd&&(closing==="**"||closing==="~~")&&s.slice(left,a).includes(closing)){
+        e.preventDefault();
+        const m=s.slice(left,a).match(list);
+        const next=m?m[1]+m[2].replace(/^\d+/,x=>String(Number(x)+1)).replace("☑","☐")+" ":"";
+        return replace(a+2,a+2,"\n"+next);
+      }
       const line=s.slice(left,a),m=line.match(list);
-      if(!m||a!==area.selectionEnd)return;
+      if(a!==area.selectionEnd)return;
+      const detail=/^( *\t)(.*)$/.exec(line);
+      if(!m&&detail){
+        e.preventDefault();
+        if(!detail[2].trim())return replace(left,a,"");
+        return replace(a,a,"\n"+detail[1]);
+      }
+      if(!m)return;
       e.preventDefault();
       if(!line.slice(m[0].length).trim()&&(!s[a]||s[a]==="\n"))return replace(left,a,"");
       const item=m[2].replace(/^\d+/,v=>String(Number(v)+1)).replace("☑","☐").replace("-","•");
       replace(a,a,"\n"+m[1]+item+(m[0].endsWith("、")?"":" "));
     }
+    function removeNumber(e){
+      const a=area.selectionStart,s=area.value;
+      if(a!==area.selectionEnd||e.isComposing||!e.cancelable)return;
+      const left=s.slice(0,a).lastIndexOf("\n")+1;
+      const before=s.slice(left,a);
+      const number=/^( *)\d+[.．、] ?$/.exec(before);
+      if(!number&&!/^ *\t$/.test(before))return;
+      e.preventDefault();
+      replace(left,a,number?number[1]+"\t":"");
+    }
     area.addEventListener("keydown",e=>{
       if(e.isComposing||e.keyCode===229||e.altKey)return;
+      if(e.key==="Backspace"||e.key==="Delete"&&area.selectionStart===area.value.length)removeNumber(e);
       if(e.ctrlKey||e.metaKey){
         if(e.key.toLowerCase()==="b"){e.preventDefault();action("B")}
         return;
@@ -1400,6 +1478,7 @@
     });
     area.addEventListener("beforeinput",e=>{
       if(e.isComposing||!e.cancelable)return;
+      if(e.inputType==="deleteContentBackward")return removeNumber(e);
       if((e.inputType==="insertLineBreak"||e.inputType==="insertParagraph")&&narrow.matches)enter(e);
       const a=area.selectionStart;
       if(e.inputType==="insertText"&&e.data===" "&&a===area.selectionEnd&&/(?:^|\n)[ \t]*-$/.test(area.value.slice(0,a))){
