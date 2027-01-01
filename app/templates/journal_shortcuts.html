@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>快捷记录 · 随手记</title>
+<link rel="stylesheet" href="/static/journal-shortcuts.css?v=1839">
+</head>
+<body>
+<main id="capture" data-csrf="{{ csrf|e }}">
+<nav><a href="/quick-notes">‹ 随手记</a><span>iPhone</span></nav>
+<h1>随时记下一个想法</h1>
+<p>一条快捷指令，两种用法。轻点手机背面记灵感，或从分享菜单把链接和想法一起存进随手记。</p>
+<section>
+<h2>1　连接随手记</h2>
+<p id="state" role="status">正在检查连接…</p>
+<div class="row"><button id="issue" disabled>生成专用密钥</button><button class="muted" id="revoke" hidden>撤销</button></div>
+<div id="secret" hidden>
+<p>密钥只在本页显示一次。请复制后粘贴到下方指定的请求头，勿发送给他人。</p>
+<button data-copy="auth">复制授权值（含 Bearer）</button>
+<details><summary>手动复制授权值</summary><code id="auth"></code></details>
+</div>
+<p class="small">密钥只允许新增，无法读取、修改或删除笔记。重新生成后，旧密钥立即失效。</p>
+</section>
+<section>
+<h2>2　在「快捷指令」里新建</h2>
+<ol>
+<li>点右上角「＋」，命名为「快速记录」。打开指令的详细信息，启用「在共享表单中显示」。接收类型选「URL」和「文本」，没有输入时选「继续」。</li>
+<li>添加「请求输入」，类型选「文本」，提示写「记下想法」。打开允许多行。</li>
+<li>添加「获取 URL 内容」，将网址替换成下面的地址。展开设置，方法选 <b>POST</b>。<code id="endpoint"></code><button class="muted" data-copy="endpoint">复制接口地址</button></li>
+<li>在「头部」或「标头」中添加一行，键填 <b>Authorization</b>，值粘贴第 1 步复制的整段授权值。<br><button class="muted" data-copy="auth" id="again" hidden>再次复制授权值</button></li>
+<li>请求体选 <b>JSON</b>。增加两个「文本」字段，右侧点「选择变量」，不要手打变量名称。
+<dl><dt>text</dt><dd>选「请求输入」的结果</dd><dt>shared</dt><dd>选「快捷指令输入」</dd></dl>
+只想记灵感时可以省略 shared。</li>
+<li>首次运行时允许连接本站。可临时加「显示结果」检查返回值，出现 <b>ok = true</b> 后回到随手记确认。日常使用时可改为只在失败时显示提示。</li>
+</ol>
+<p class="small">快捷记录需要联网。分享时请确认传入了链接，随手记只保存传入的内容，不抓取网页。网络异常时先检查是否已保存，再决定是否重试。</p>
+</section>
+<section>
+<h2>3　选择入口</h2>
+<details open><summary>轻点背面</summary><p>设置 → 辅助功能（或无障碍）→ 触控 → 轻点背面 → 轻点两下 → 快速记录。</p></details>
+<details><summary>控制中心</summary><p>从屏幕右上角下滑，长按空白处，添加「快捷指令」控制，选「快速记录」。</p></details>
+<details><summary>从 X 收藏</summary><p>分享帖子 → 通过其他方式分享 → 快速记录。输入想法后点完成，链接会放在正文下方。</p></details>
+<details><summary>直接打开随手记</summary><p>在 Safari 打开随手记，通过分享菜单添加到主屏幕。也可另建「打开随手记」快捷指令，添加「打开 URL」操作并填入以下地址。</p><code id="home"></code><button data-copy="home" class="muted">复制随手记地址</button></details>
+</section>
+<a class="back" href="/quick-notes">打开随手记</a>
+<output id="result" role="status" hidden></output>
+</main>
+<script src="/static/journal-shortcuts.js?v=1839"></script>
+</body></html>

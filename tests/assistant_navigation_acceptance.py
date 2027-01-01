@@ -13,6 +13,9 @@ from app.templating import Jinja2Templates
 from playwright.sync_api import sync_playwright, expect
 import uvicorn
 
+from journal_capture_checks import run_capture_checks
+run_capture_checks()
+
 ROOT=Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as tmp:
     app=FastAPI()
@@ -32,11 +35,17 @@ with tempfile.TemporaryDirectory() as tmp:
     writes=[]
     @app.get('/quick-notes')
     def journal(request:Request):
+        if request.query_params.get("shortcuts")=="1":
+            return templates.TemplateResponse('journal_shortcuts.html',{'request':request,'csrf':'test-only'})
         return templates.TemplateResponse('quick_notes.html',{'request':request,'csrf':'test-only','before':999})
     @app.post('/quick-notes')
     async def journal_data(request:Request):
         assert request.headers.get('x-csrf-token')=='test-only'
         body=await request.json()
+        if body['action']=='shortcut_status':
+            return {'enabled':False}
+        if body['action']=='shortcut_issue':
+            return {'enabled':True,'token':'qn_demo'}
         if body['action']=='page':
             return {'items':journal_items,'pins':[]}
         if body['action']=='write' and body['id']==1:
@@ -79,6 +88,14 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert life.is_visible() and life.get_attribute('href')=='/life'
                 assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'),width
                 page.close()
+            setup=browser.new_page(viewport={'width':320,'height':760})
+            setup.goto(f'http://127.0.0.1:{port}/quick-notes?shortcuts=1')
+            setup.locator('#issue').click(timeout=6000)
+            expect(setup.locator('#again')).to_be_visible()
+            assert setup.locator('#auth').text_content()=='Bearer qn_demo'
+            assert setup.locator('#endpoint').text_content().endswith('/api/quick-notes')
+            assert setup.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            setup.close()
             ctx=browser.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True)
             page=ctx.new_page()
             page.set_default_timeout(10000)

@@ -1,4 +1,6 @@
 import base64
+import hashlib
+import secrets
 import hmac
 import json
 import subprocess
@@ -34,9 +36,65 @@ def call(action, data):
         slots.release()
 
 
+
+CAPTURE_KEY = "journal_shortcut_digest_v1"
+
+
+def capture_key(action):
+    # Only the authenticated, CSRF-protected journal can manage this credential.
+    with db(immediate=True) as conn:
+        row = conn.execute("SELECT value FROM app_meta WHERE key=?", (CAPTURE_KEY,)).fetchone()
+        if action == "shortcut_status":
+            return {"enabled": bool(row)}
+        if action == "shortcut_revoke":
+            conn.execute("DELETE FROM app_meta WHERE key=?", (CAPTURE_KEY,))
+            return {"enabled": False}
+        if action != "shortcut_issue":
+            raise HTTPException(400)
+        token = "qn_" + secrets.token_urlsafe(32)
+        digest = hashlib.sha256(token.encode()).hexdigest()
+        conn.execute("INSERT OR REPLACE INTO app_meta(key,value) VALUES(?,?)", (CAPTURE_KEY, digest))
+        return {"enabled": True, "token": token}
+
+
+def check_capture_token(token):
+    if not re.fullmatch(r"qn_[A-Za-z0-9_-]{43}", token):
+        raise HTTPException(401)
+    with db() as conn:
+        row = conn.execute("SELECT value FROM app_meta WHERE key=?", (CAPTURE_KEY,)).fetchone()
+    if not row or not hmac.compare_digest(row["value"], hashlib.sha256(token.encode()).hexdigest()):
+        raise HTTPException(401)
+
+
+async def shortcut_capture(request, token):
+    await run_in_threadpool(check_capture_token, token)
+    body = bytearray()
+    async for part in request.stream():
+        if len(body) + len(part) > 131072:
+            raise HTTPException(413)
+        body.extend(part)
+    data = parse_journal_body(body)
+    if data.keys() - {"text", "shared", "uid"}:
+        raise HTTPException(400, "只支持新增笔记")
+    parts = [data.get("text", ""), data.get("shared", "")]
+    if not all(isinstance(x, str) for x in parts):
+        raise HTTPException(400, "请使用文本字段")
+    text = "\n\n".join(x.strip() for x in parts if x.strip())
+    if not text or "\x00" in text or re.search(r"[\ud800-\udfff]", text):
+        raise HTTPException(400, "请输入文字或分享链接")
+    uid = data.get("uid", secrets.token_hex(16))
+    if not isinstance(uid, str) or not re.fullmatch(r"[a-fA-F0-9]{32}|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}", uid):
+        raise HTTPException(400, "无效的记录编号")
+    # Sharing a URL only stores text. No server-side network fetches.
+    await run_in_threadpool(call, "save", {"uid": uid.lower().replace("-", ""), "text": text})
+    return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
+
 @router.post('/api/quick-notes')
 @desktop_token_authenticated
 async def quick_sync(request: Request):
+    auth = request.headers.get("authorization", "")
+    if auth.startswith("Bearer qn_"):
+        return await shortcut_capture(request, auth[7:])
     with db() as conn:
         row = conn.execute("SELECT value FROM app_meta WHERE key=?", ('number_inbox_desktop_token_v1',)).fetchone()
         if not row or not row['value']:
@@ -64,7 +122,7 @@ def quick_list(request: Request, before: int = 9223372036854775807):
     result = dict(before=min(max(before, 1), 9223372036854775807))
     return templates.TemplateResponse(
         request,
-        "quick_notes.html",
+        "journal_shortcuts.html" if request.query_params.get("shortcuts") == "1" else "quick_notes.html",
         dict(request=request, csrf=request.state.session["csrf_token"], **result),
         headers={"Cache-Control": "no-store"},
     )
@@ -85,6 +143,9 @@ async def quick_library(request: Request):
     data = parse_journal_body(body)
     action = data.get("action")
 
+    if action in ("shortcut_status", "shortcut_issue", "shortcut_revoke"):
+        result = await run_in_threadpool(capture_key, action)
+        return JSONResponse(result, headers={"Cache-Control": "no-store"})
     if action not in ("page", "write", "photo", "remove", "classify", "tag_pin"):
         raise HTTPException(400)
     result = await run_in_threadpool(call, action, data)
