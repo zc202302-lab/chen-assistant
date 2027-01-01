@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/quick-journal.css?v=1838">
+<link rel="stylesheet" href="/static/quick-journal.css?v=1839">
 <div id="journal" data-key="{{ csrf|e }}" data-before="{{ before }}">
 <div class="phone bar">
 <button id="drawer-open" aria-label="打开标签" aria-expanded="false">☰</button>
@@ -13,6 +13,7 @@
 <div class="phone drawer-head"><a href="/">晨的助手</a><button id="theme">跟随系统</button><button id="drawer-close" aria-label="关闭标签">×</button></div>
 <h1>随手记</h1>
 <div class="q-tabs"><button id="all" class="on">全部记录</button><button id="stars">我的收藏</button></div>
+<a class="capture-link" href="/quick-notes?shortcuts=1">iPhone 快捷记录</a>
 <details id="tag-directory" open>
 <summary>标签目录</summary>
 <div id="pin-list"></div><div id="tag-list"></div>

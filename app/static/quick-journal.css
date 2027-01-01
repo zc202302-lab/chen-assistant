@@ -428,3 +428,6 @@ html:has(.focus-layer),body:has(.focus-layer){overflow:hidden;overscroll-behavio
  #journal.writing #dock #editor #memo.rich-note{height:auto!important;min-height:36px;max-height:none;flex:1 1 auto;overflow:auto;padding:5px 0}
  #journal #edit-editor .note-actions{margin:0;padding:4px 0}
 }
+
+#journal .capture-link{display:block;margin:10px 0 14px;padding:7px 10px;font-size:14px;color:var(--mint,#207754);text-decoration:none;border-radius:10px}
+#journal .capture-link:hover{background:var(--tint,#e8f5ee)}
