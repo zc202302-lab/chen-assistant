@@ -126,6 +126,9 @@ with tempfile.TemporaryDirectory() as tmp:
                         if(extra.at(-1).getBoundingClientRect().bottom>box.bottom+1) throw Error('Last tag clipped');
                     } finally { extra.forEach(el=>el.remove()); tags.scrollTop=0; }
                 }""")
+                page.tap('#journal-settings summary')
+                assert page.locator('#theme').is_visible()
+                assert page.locator('#journal-settings a').get_attribute('href')=='/quick-notes?shortcuts=1'
                 page.tap('#drawer-close')
             page.tap('#search-open')
             page.fill('#query','不存在')

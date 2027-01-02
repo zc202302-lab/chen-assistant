@@ -1073,7 +1073,15 @@
     try{return JSON.parse(sessionStorage.getItem(draftKey+":"+name))??fallback}catch{return fallback}
   }
   for(const branch of recall("branches",[])) expanded.add(branch);
+  const journalSettings=$("journal-settings");
+  document.addEventListener("click",e=>{
+    if(journalSettings.open&&!journalSettings.contains(e.target))journalSettings.open=false;
+  });
+  journalSettings.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){journalSettings.open=false;journalSettings.querySelector("summary").focus();e.stopPropagation()}
+  });
   function drawer(open){
+    journalSettings.open=false;
     root.classList.toggle("drawer",open);
     $("veil").hidden=!open;
     $("drawer-open").setAttribute("aria-expanded",String(open));
