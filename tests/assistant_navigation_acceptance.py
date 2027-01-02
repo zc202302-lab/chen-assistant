@@ -143,6 +143,22 @@ with tempfile.TemporaryDirectory() as tmp:
                 if(move)send('touchmove',dx+move);
                 send(stop,dx+move);
               }
+              function pointer(id){
+                for(const type of ['pointerdown','pointerup'])
+                  body.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',
+                    isPrimary:true,pointerId:id,clientX:r.left+40,clientY:r.top+10}));
+              }
+              pointer(3);
+              if(document.querySelector('#edit-memo'))throw Error('single pointer opened editor');
+              pointer(4);
+              const layer=document.querySelector('.focus-layer');
+              if(!layer)throw Error('pointer fallback failed');
+              layer.click();
+              if(!layer.isConnected)throw Error('opening click dismissed editor');
+              document.querySelector('#edit-cancel').click();
+              tap(body,40);pointer(5);
+              if(!document.querySelector('#edit-memo'))throw Error('mixed releases failed');
+              document.querySelector('#edit-cancel').click();
               tap(body,40);tap(body,40,35);tap(body,40);
               if(document.querySelector('#edit-memo'))throw Error('drag opened editor');
               tap(body,40,0,'touchcancel');tap(body,40);

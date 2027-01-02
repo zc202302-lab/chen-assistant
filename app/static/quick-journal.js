@@ -437,44 +437,80 @@
     return activeCard||selected.size||root.classList.contains("writing")||
       root.classList.contains("drawer")||document.hidden;
   }
-  feed.addEventListener("touchstart",e=>{
+  // Pointer and touch events for one physical press share a single contact.
+  // Accept whichever release arrives first; the other cannot count as a tap.
+  function beginTap(e,t,source,id){
     const card=e.target.closest("article[data-note]");
-    if(!card||e.touches.length!==1||tapBlocked()||e.target.closest(tapExclusions)){
+    if(!card||tapBlocked()||e.target.closest(tapExclusions)){
       cancelTaps();return;
     }
-    const t=e.touches[0];
-    contact={id:t.identifier,x:t.clientX,y:t.clientY,time:performance.now(),
+    if(contact&&contact.card===card&&contact[source]===undefined){
+      contact[source]=id;
+      return;
+    }
+    contact={[source]:id,x:t.clientX,y:t.clientY,time:performance.now(),
       scroll:scrollY,card,target:e.target};
-  },{passive:true});
-  function moved(t){
-    return !contact||!t||t.identifier!==contact.id||
-      Math.hypot(t.clientX-contact.x,t.clientY-contact.y)>14||
-      Math.abs(scrollY-contact.scroll)>4;
   }
-  feed.addEventListener("touchmove",e=>{
-    if(e.touches.length!==1||moved(e.touches[0]))cancelTaps();
-  },{passive:true});
-  feed.addEventListener("touchcancel",cancelTaps,{passive:true});
-  feed.addEventListener("touchend",e=>{
-    const t=e.changedTouches[0],now=performance.now();
-    if(e.touches.length||moved(t)||tapBlocked()||now-contact.time>400){
-      cancelTaps();return;
-    }
+  function moved(t){
+    return !t||Math.hypot(t.clientX-contact.x,t.clientY-contact.y)>14||
+      Math.abs(scrollY-contact.scroll)>12;
+  }
+  function finishTap(e,t,source,id){
+    if(!contact||contact[source]!==id)return;
+    const now=performance.now();
+    if(moved(t)||tapBlocked()||now-contact.time>400){cancelTaps();return}
     const {card,target,x,y,time,scroll}=contact;
     contact=null;
     const key=card.dataset.note;
     if(!firstTap||firstTap.key!==key||time-firstTap.time>440||
-       Math.abs(scroll-firstTap.scroll)>4||Math.hypot(x-firstTap.x,y-firstTap.y)>38){
+       Math.abs(scroll-firstTap.scroll)>12||Math.hypot(x-firstTap.x,y-firstTap.y)>38){
       firstTap={key,x,y,time:now,scroll};return;
     }
     cancelTaps();
     if(e.cancelable)e.preventDefault();
-    card.ondblclick({target,clientX:t.clientX,clientY:t.clientY});
-  },{passive:false});
+    const current=card.isConnected?card:feed.querySelector('article[data-note="'+CSS.escape(key)+'"]');
+    if(current)current.ondblclick({target:current===card?target:current,clientX:t.clientX,clientY:t.clientY});
+  }
+  const capture={capture:true,passive:true};
+  feed.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse")return;
+    if(!e.isPrimary||e.button!==0){cancelTaps();return}
+    beginTap(e,e,"pointer",e.pointerId);
+  },capture);
+  feed.addEventListener("pointermove",e=>{
+    if(contact?.pointer===e.pointerId&&moved(e))cancelTaps();
+  },capture);
+  feed.addEventListener("pointercancel",e=>{
+    if(contact?.pointer===e.pointerId)cancelTaps();
+  },capture);
+  feed.addEventListener("pointerup",e=>{
+    if(e.pointerType!=="mouse")finishTap(e,e,"pointer",e.pointerId);
+  },{capture:true,passive:false});
+  feed.addEventListener("touchstart",e=>{
+    if(e.touches.length!==1){cancelTaps();return}
+    const t=e.touches[0];
+    beginTap(e,t,"touch",t.identifier);
+  },capture);
+  feed.addEventListener("touchmove",e=>{
+    if(contact&&(e.touches.length!==1||moved(e.touches[0])))cancelTaps();
+  },capture);
+  feed.addEventListener("touchcancel",cancelTaps,capture);
+  feed.addEventListener("touchend",e=>{
+    if(e.touches.length){cancelTaps();return}
+    if(activeCard&&e.cancelable)e.preventDefault();
+    const t=e.changedTouches[0];
+    if(t)finishTap(e,t,"touch",t.identifier);
+  },{capture:true,passive:false});
+  // Some WebViews send click detail but no native dblclick.
+  feed.addEventListener("click",e=>{
+    if(e.detail===2&&!tapBlocked()&&!e.target.closest(tapExclusions)){
+      e.target.closest("article[data-note]")?.ondblclick?.(e);
+    }
+  },true);
   document.addEventListener("visibilitychange",cancelTaps);
-  document.addEventListener("touchstart",e=>{
+  for(const type of ["pointerdown","touchstart"])document.addEventListener(type,e=>{
     if(!feed.contains(e.target))cancelTaps();
-  },{passive:true,capture:true});
+  },capture);
 
   function card(p, n, nested = false) {
     let a = el(p, "article"),
@@ -485,7 +521,7 @@
       if(event.target.closest("article")!==a || event.target.closest(tapExclusions)) return;
       const body=event.target.closest(".body");
       let offset=n.text.length;
-      if(body){
+      if(body)try{
         const {clientX:x,clientY:y}=event;
         const point=document.caretPositionFromPoint?.(x,y) ?? document.caretRangeFromPoint?.(x,y);
         const node=point?.offsetNode ?? point?.startContainer;
@@ -496,7 +532,7 @@
           prefix.setEnd(node,point.offset ?? point.startOffset);
           offset=prefix.toString().replace(/\r\n?/g,"\n").length;
         }
-      }
+      }catch{offset=n.text.length}
       cancelTaps();
       window.getSelection()?.removeAllRanges();
       edit(n,a,offset);
@@ -675,7 +711,6 @@
   function edit(n,a,offset=n.text.length) {
     if(activeCard)return;
     if(photoBusy||busy)return notify("正在保存，请稍后再试");
-    activeCard=a;
     const form=blankEditor.cloneNode(true), fields={};
     const draftId=n.id+":"+n.rev;
     const prior=editDrafts.get(draftId)||recall("edit:"+draftId,null);
@@ -719,9 +754,16 @@
     formatting(area,form);
     tagHints(area,input,fields.suggest,form);
     panel.shell.append(form);
+    activeCard=a;
     area.focus({preventScroll:true});
-    area.setSelectionRange(offset,offset);
-    panel.shell.addEventListener("click",e=>{if(e.target===panel.shell)cancel.click()});
+    try{area.setSelectionRange(offset,offset)}catch{area.focus()}
+    // A synthesized click from the opening tap can land on the new backdrop.
+    let backdropPressed=false;
+    panel.shell.addEventListener("pointerdown",e=>{backdropPressed=e.target===panel.shell});
+    panel.shell.addEventListener("click",e=>{
+      if(e.target===panel.shell&&backdropPressed)cancel.click();
+      backdropPressed=false;
+    });
     let touchY=null;
     panel.shell.addEventListener("touchstart",e=>{touchY=e.target===panel.shell?e.touches[0].clientY:null},{passive:true});
     panel.shell.addEventListener("touchmove",e=>{
