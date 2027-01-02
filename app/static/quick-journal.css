@@ -459,3 +459,8 @@ html:has(.focus-layer),body:has(.focus-layer){overflow:hidden;overscroll-behavio
 #journal #feed article[data-note]{touch-action:manipulation}
 
 @media(min-width:821px){#journal-settings{display:none}}
+
+/* Keep the returning card above its neighbours while translated. */
+@media(max-width:820px){
+ #journal #feed article[data-note]:has(> .body){position:relative}
+}

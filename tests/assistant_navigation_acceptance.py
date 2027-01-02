@@ -159,6 +159,17 @@ with tempfile.TemporaryDirectory() as tmp:
                         lift.cancel();
                     }
                     document.querySelector('#edit-cancel').click();
+                    const back=card.getAnimations().find(a=>a.id==='journal-return');
+                    if(Boolean(back)===reduce)throw Error('unexpected return motion');
+                    if(back){
+                        back.pause();
+                        back.currentTime=0;
+                        const start=line.getBoundingClientRect().top;
+                        back.currentTime=260;
+                        if(start>=before.top||Math.abs(line.getBoundingClientRect().top-before.top)>2)
+                            throw Error('incorrect return position');
+                        back.cancel();
+                    }
                 }""",preference=='reduce')
             page.emulate_media(reduced_motion='no-preference')
             note.tap()

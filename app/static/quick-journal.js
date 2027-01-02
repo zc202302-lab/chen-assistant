@@ -734,15 +734,21 @@
     if(dest.bottom<=clip.top||dest.top>=clip.bottom)return;
     const dx=source.rect.left-dest.left, dy=source.rect.top-dest.top;
     if(Math.abs(dy)<4)return;
-    form.animate([
-      {transform:`translate3d(${dx}px,${dy}px,0)`},
-      {transform:"translate3d(0,0,0)"}
-    ],{id:"journal-lift",duration:260,easing:"cubic-bezier(.22,.72,.24,1)"});
+    moveNote(form,dx,dy,"journal-lift");
+  }
+
+  function moveNote(element,dx,dy,id){
+    element.animate([
+      {transform:`translate3d(${dx}px,${dy}px,0)`,zIndex:5},
+      {transform:"translate3d(0,0,0)",zIndex:5}
+    ],{id,duration:260,easing:"cubic-bezier(.22,.72,.24,1)"});
   }
 
   function edit(n,a,offset=n.text.length,source=null) {
     if(activeCard)return;
     if(photoBusy||busy)return notify("正在保存，请稍后再试");
+    for(const animation of a.getAnimations?.()||[])
+      if(animation.id==="journal-return")animation.cancel();
     const form=blankEditor.cloneNode(true), fields={};
     const draftId=n.id+":"+n.rev;
     const prior=editDrafts.get(draftId)||recall("edit:"+draftId,null);
@@ -808,6 +814,12 @@
     function warn(e){e.preventDefault();e.returnValue=""}
     window.addEventListener("beforeunload",warn);
     function close(){
+      // Capture before blur. Animate the restored card, independent of the
+      // keyboard-driven sheet height and without delaying draft persistence.
+      const moving=source&&narrow.matches&&a.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const index=source?.index??0;
+      const from=moving&&(area.children[index]||area.querySelector(".rich-line"))?.getBoundingClientRect();
+      const clip=from&&area.getBoundingClientRect();
       area.hideHints?.();
       window.removeEventListener("beforeunload",warn);
       for(const peer of locked)peer.inert=false;
@@ -816,6 +828,14 @@
       panel.remove();
       if(ready&&notes.find(item=>item.id===n.id)!==n)render();
       scrollTo(0,originY);
+      if(!from||!a.isConnected)return;
+      const body=a.querySelector(".body");
+      const line=body?.children[index]||body?.querySelector(".rich-line");
+      if(!line)return;
+      const to=line.getBoundingClientRect();
+      const visible=from.bottom>clip.top&&from.top<clip.bottom;
+      const dy=visible?from.top-to.top:clip.top-body.getBoundingClientRect().top;
+      if(Math.abs(dy)>3)moveNote(a,from.left-to.left,dy,"journal-return");
     }
     cancel.onclick=()=>{
       if(busy||photoBusy)return;
