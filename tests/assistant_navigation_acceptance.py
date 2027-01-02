@@ -114,6 +114,18 @@ with tempfile.TemporaryDirectory() as tmp:
                 row=page.locator('#tag-list .tagline').first
                 assert row.locator('.tag-hash').inner_text()=='#'
                 assert row.locator('button.branch').bounding_box()['x']>row.locator('.tagname').bounding_box()['x']
+                page.evaluate("""() => {
+                    const tags=document.querySelector('#tag-directory'), list=document.querySelector('#tag-list');
+                    const extra=Array.from({length:32},()=>list.firstElementChild.cloneNode(true));
+                    list.append(...extra);
+                    try {
+                        const box=tags.getBoundingClientRect();
+                        if(box.top>160 || innerHeight-box.bottom>10 || tags.scrollHeight<=tags.clientHeight)
+                            throw Error('Tag drawer space: '+JSON.stringify(box));
+                        tags.scrollTop=tags.scrollHeight;
+                        if(extra.at(-1).getBoundingClientRect().bottom>box.bottom+1) throw Error('Last tag clipped');
+                    } finally { extra.forEach(el=>el.remove()); tags.scrollTop=0; }
+                }""")
                 page.tap('#drawer-close')
             page.tap('#search-open')
             page.fill('#query','不存在')
