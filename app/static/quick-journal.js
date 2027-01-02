@@ -775,14 +775,9 @@
     let backdropPressed=false;
     panel.shell.addEventListener("pointerdown",e=>{backdropPressed=e.target===panel.shell});
     panel.shell.addEventListener("click",e=>{
-      if(e.target===panel.shell&&backdropPressed)cancel.click();
+      if(!narrow.matches&&e.target===panel.shell&&backdropPressed)cancel.click();
       backdropPressed=false;
     });
-    let touchY=null;
-    panel.shell.addEventListener("touchstart",e=>{touchY=e.target===panel.shell?e.touches[0].clientY:null},{passive:true});
-    panel.shell.addEventListener("touchmove",e=>{
-      if(touchY!==null&&Math.abs(e.touches[0].clientY-touchY)>12){touchY=null;cancel.click()}
-    },{passive:true});
     const locked=[];
     for(let node=panel?.shell||a;node!==root;node=node.parentElement)
       for(const peer of node.parentElement.children)
@@ -1181,25 +1176,13 @@
     e.preventDefault();
     memo.focus({preventScroll:true});
   });
-  // Consume the first outside tap so dismissing a draft never opens a link or menu.
-  const outsideComposer=e=> root.classList.contains("writing") &&
-    !root.classList.contains("full") && !$("dock").contains(e.target);
+  // Never let a tap on the covered feed dismiss a phone draft or open a link.
   document.addEventListener("click",e=>{
-    if(!outsideComposer(e))return;
+    if(!root.classList.contains("writing")||$("dock").contains(e.target))return;
     e.preventDefault();
     e.stopPropagation();
-    compose(false);
+    if(!narrow.matches)compose(false);
   },true);
-  let outsideTouch=null;
-  document.addEventListener("touchstart",e=>{
-    outsideTouch=outsideComposer(e) && e.touches.length===1 ? e.touches[0]:null;
-  },{passive:true,capture:true});
-  document.addEventListener("touchmove",e=>{
-    if(outsideTouch && e.touches.length===1 && Math.abs(e.touches[0].clientY-outsideTouch.clientY)>12){
-      outsideTouch=null;
-      compose(false);
-    }
-  },{passive:true});
   function wireExpand(button,host,area){
     button.onmousedown=e=>e.preventDefault();
     button.onclick=()=>{

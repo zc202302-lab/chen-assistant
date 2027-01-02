@@ -201,7 +201,9 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator('#edit-memo .journal-tag').inner_text()=='#项目/学习'
             page.set_viewport_size({'width':390,'height':420})
             expect(page.locator('#edit-save')).to_be_in_viewport(ratio=1)
-            assert page.locator('#edit-editor').bounding_box()['y']>55
+            box=page.locator('#edit-editor').bounding_box()
+            assert 0<=box['y']<=26 and box['height']>=390,box
+            assert page.locator('#edit-memo').bounding_box()['height']>275
             assert page.locator('#edit-editor [title="圆点"] svg').is_visible()
             page.tap('#edit-expand')
             assert page.locator('#edit-expand').inner_text()=='缩小'
@@ -214,7 +216,9 @@ with tempfile.TemporaryDirectory() as tmp:
             page.fill('#edit-memo','#学习')
             page.locator('#edit-suggest').get_by_text('项目/学习',exact=True).tap()
             assert page.evaluate("document.querySelector('#edit-memo').value")=='#项目/学习 '
-            page.touchscreen.tap(80,90)
+            page.touchscreen.tap(80,6)
+            assert page.locator('.focus-layer').is_visible()
+            page.tap('#edit-cancel')
             assert not page.locator('.focus-layer').count()
             page.locator('#feed article .body').dblclick()
             page.wait_for_selector('#edit-memo')
@@ -285,7 +289,10 @@ with tempfile.TemporaryDirectory() as tmp:
             page.tap('#expand')
             page.tap('#expand')
             assert page.locator('#collapse').count()==0
-            page.tap('#feed .body')
+            assert page.locator('#dock').bounding_box()['y']<=26
+            page.touchscreen.tap(80,6)
+            assert page.locator('#compose-actions').is_visible()
+            page.tap('#new-fold')
             assert not page.locator('#compose-actions').is_visible()
             assert page.evaluate("document.activeElement.id !== 'memo'")
             assert memo.evaluate('e=>e.value')=='离线记录 #笔记'
