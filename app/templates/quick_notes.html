@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}随手记 · 晨的助手{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="/static/quick-journal.css?v=1842">
+<link rel="stylesheet" href="/static/quick-journal.css?v=1843">
 <div id="journal" data-key="{{ csrf|e }}" data-before="{{ before }}">
 <div class="phone bar">
 <button id="drawer-open" aria-label="打开标签" aria-expanded="false">☰</button>
@@ -10,8 +10,12 @@
 </div>
 <button id="veil" class="phone" aria-label="关闭侧栏" hidden></button>
 <aside class="q-side" id="directory">
-<div class="phone drawer-head"><a href="/">晨的助手</a><button id="theme">跟随系统</button><button id="drawer-close" aria-label="关闭标签">×</button></div>
+<div class="phone drawer-head"><a href="/">晨的助手</a><button id="drawer-close" aria-label="关闭标签">×</button></div>
 <h1>随手记</h1>
+<details id="journal-settings">
+<summary aria-label="随手记设置"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M10 2h4l.6 2.5 2 .9 2.3-1.3 2 3.5-2 1.8.3 2.6-.3 2.6 2 1.8-2 3.5-2.3-1.3-2 .9L14 22h-4l-.6-2.5-2-.9-2.3 1.3-2-3.5 2-1.8L4.8 12l.3-2.6-2-1.8 2-3.5 2.3 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg></summary>
+<div><button id="theme" aria-label="切换主题">跟随系统</button><a href="/quick-notes?shortcuts=1">iPhone 快捷记录</a></div>
+</details>
 <div class="q-tabs"><button id="all" class="on">全部记录</button><button id="stars">我的收藏</button></div>
 <a class="capture-link" href="/quick-notes?shortcuts=1">iPhone 快捷记录</a>
 <details id="tag-directory" open>
@@ -46,7 +50,7 @@
 <div class="phone" id="compose-actions"><button id="new-fold" aria-label="收起">⌄</button><button id="expand">全屏</button></div>
 <button class="phone" id="camera" aria-label="添加图片">＋</button>
 <div class="box" id="editor">
-<div id="memo" class="rich-note" role="textbox" contenteditable="true" aria-multiline="true" title="Ctrl + Enter 保存，可直接粘贴图片" data-placeholder="记下此刻的想法…" aria-label="正文"></div>
+<div id="memo" class="rich-note" role="textbox" contenteditable="true" inputmode="text" aria-multiline="true" title="Ctrl + Enter 保存，可直接粘贴图片" data-placeholder="记下此刻的想法…" aria-label="正文"></div>
 <div class="row" id="suggest"></div>
 <div class="row"><input id="labels" class="grow" placeholder="# 标签，用空格分隔" aria-label="标签">
 <button id="attach">＋ 图片</button><input type="file" id="file" hidden accept="image/*"><button hidden id="detach">移除图片</button>
@@ -69,5 +73,5 @@
 <div id="msg" hidden role="alert"></div>
 </div>
 <script src="/static/journal-outbox.js?v=1833"></script>
-<script src="/static/quick-journal.js?v=1842"></script>
+<script src="/static/quick-journal.js?v=1843"></script>
 {% endblock %}

@@ -438,7 +438,8 @@
       root.classList.contains("drawer")||document.hidden;
   }
   // Pointer and touch events for one physical press share a single contact.
-  // Accept whichever release arrives first; the other cannot count as a tap.
+  // For paired events, open during touchend so keyboard focus stays within
+  // the touch gesture. Pointer-only devices retain their own release path.
   function beginTap(e,t,source,id){
     const card=e.target.closest("article[data-note]");
     if(!card||tapBlocked()||e.target.closest(tapExclusions)){
@@ -484,7 +485,13 @@
     if(contact?.pointer===e.pointerId)cancelTaps();
   },capture);
   feed.addEventListener("pointerup",e=>{
-    if(e.pointerType!=="mouse")finishTap(e,e,"pointer",e.pointerId);
+    if(e.pointerType==="mouse"||contact?.pointer!==e.pointerId)return;
+    if(contact.touch!==undefined){
+      if(moved(e)){cancelTaps();return}
+      contact.release={clientX:e.clientX,clientY:e.clientY};
+      return;
+    }
+    finishTap(e,e,"pointer",e.pointerId);
   },{capture:true,passive:false});
   feed.addEventListener("touchstart",e=>{
     if(e.touches.length!==1){cancelTaps();return}
@@ -497,12 +504,17 @@
   feed.addEventListener("touchcancel",cancelTaps,capture);
   feed.addEventListener("touchend",e=>{
     if(e.touches.length){cancelTaps();return}
-    if(activeCard&&e.cancelable)e.preventDefault();
+
     const t=e.changedTouches[0];
     if(t)finishTap(e,t,"touch",t.identifier);
   },{capture:true,passive:false});
   // Some WebViews send click detail but no native dblclick.
   feed.addEventListener("click",e=>{
+    // Some embedded browsers deliver pointerup and click but omit touchend.
+    if(contact?.release&&contact.card===e.target.closest("article")&&!e.target.closest(tapExclusions)){
+      finishTap(e,contact.release,"pointer",contact.pointer);
+      if(activeCard)return;
+    }
     if(e.detail===2&&!tapBlocked()&&!e.target.closest(tapExclusions)){
       e.target.closest("article[data-note]")?.ondblclick?.(e);
     }
@@ -755,20 +767,17 @@
     tagHints(area,input,fields.suggest,form);
     panel.shell.append(form);
     activeCard=a;
+    // Finish mounting and focus in the same user event, before any async work.
     area.focus({preventScroll:true});
+    if(document.activeElement!==area)area.focus();
     try{area.setSelectionRange(offset,offset)}catch{area.focus()}
     // A synthesized click from the opening tap can land on the new backdrop.
     let backdropPressed=false;
     panel.shell.addEventListener("pointerdown",e=>{backdropPressed=e.target===panel.shell});
     panel.shell.addEventListener("click",e=>{
-      if(e.target===panel.shell&&backdropPressed)cancel.click();
+      if(!narrow.matches&&e.target===panel.shell&&backdropPressed)cancel.click();
       backdropPressed=false;
     });
-    let touchY=null;
-    panel.shell.addEventListener("touchstart",e=>{touchY=e.target===panel.shell?e.touches[0].clientY:null},{passive:true});
-    panel.shell.addEventListener("touchmove",e=>{
-      if(touchY!==null&&Math.abs(e.touches[0].clientY-touchY)>12){touchY=null;cancel.click()}
-    },{passive:true});
     const locked=[];
     for(let node=panel?.shell||a;node!==root;node=node.parentElement)
       for(const peer of node.parentElement.children)
@@ -1064,7 +1073,15 @@
     try{return JSON.parse(sessionStorage.getItem(draftKey+":"+name))??fallback}catch{return fallback}
   }
   for(const branch of recall("branches",[])) expanded.add(branch);
+  const journalSettings=$("journal-settings");
+  document.addEventListener("click",e=>{
+    if(journalSettings.open&&!journalSettings.contains(e.target))journalSettings.open=false;
+  });
+  journalSettings.addEventListener("keydown",e=>{
+    if(e.key==="Escape"){journalSettings.open=false;journalSettings.querySelector("summary").focus();e.stopPropagation()}
+  });
   function drawer(open){
+    journalSettings.open=false;
     root.classList.toggle("drawer",open);
     $("veil").hidden=!open;
     $("drawer-open").setAttribute("aria-expanded",String(open));
@@ -1167,25 +1184,13 @@
     e.preventDefault();
     memo.focus({preventScroll:true});
   });
-  // Consume the first outside tap so dismissing a draft never opens a link or menu.
-  const outsideComposer=e=> root.classList.contains("writing") &&
-    !root.classList.contains("full") && !$("dock").contains(e.target);
+  // Never let a tap on the covered feed dismiss a phone draft or open a link.
   document.addEventListener("click",e=>{
-    if(!outsideComposer(e))return;
+    if(!root.classList.contains("writing")||$("dock").contains(e.target))return;
     e.preventDefault();
     e.stopPropagation();
-    compose(false);
+    if(!narrow.matches)compose(false);
   },true);
-  let outsideTouch=null;
-  document.addEventListener("touchstart",e=>{
-    outsideTouch=outsideComposer(e) && e.touches.length===1 ? e.touches[0]:null;
-  },{passive:true,capture:true});
-  document.addEventListener("touchmove",e=>{
-    if(outsideTouch && e.touches.length===1 && Math.abs(e.touches[0].clientY-outsideTouch.clientY)>12){
-      outsideTouch=null;
-      compose(false);
-    }
-  },{passive:true});
   function wireExpand(button,host,area){
     button.onmousedown=e=>e.preventDefault();
     button.onclick=()=>{
@@ -1380,7 +1385,9 @@
         r.setStart(...point(a));
         if(a===b)r.collapse(true);else r.setEnd(...point(b));
       }
-      const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
+      const sel=getSelection();
+      if(r.collapsed)sel.collapse(r.startContainer,r.startOffset);
+      else{sel.removeAllRanges();sel.addRange(r)}
       const box=r.getBoundingClientRect(),view=area.getBoundingClientRect();
       if(box.height&&box.bottom>view.bottom)area.scrollTop+=box.bottom-view.bottom+4;
       else if(box.height&&box.top<view.top)area.scrollTop-=view.top-box.top+4;

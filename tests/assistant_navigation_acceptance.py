@@ -114,6 +114,21 @@ with tempfile.TemporaryDirectory() as tmp:
                 row=page.locator('#tag-list .tagline').first
                 assert row.locator('.tag-hash').inner_text()=='#'
                 assert row.locator('button.branch').bounding_box()['x']>row.locator('.tagname').bounding_box()['x']
+                page.evaluate("""() => {
+                    const tags=document.querySelector('#tag-directory'), list=document.querySelector('#tag-list');
+                    const extra=Array.from({length:32},()=>list.firstElementChild.cloneNode(true));
+                    list.append(...extra);
+                    try {
+                        const box=tags.getBoundingClientRect();
+                        if(box.top>160 || innerHeight-box.bottom>10 || tags.scrollHeight<=tags.clientHeight)
+                            throw Error('Tag drawer space: '+JSON.stringify(box));
+                        tags.scrollTop=tags.scrollHeight;
+                        if(extra.at(-1).getBoundingClientRect().bottom>box.bottom+1) throw Error('Last tag clipped');
+                    } finally { extra.forEach(el=>el.remove()); tags.scrollTop=0; }
+                }""")
+                page.tap('#journal-settings summary')
+                assert page.locator('#theme').is_visible()
+                assert page.locator('#journal-settings a').get_attribute('href')=='/quick-notes?shortcuts=1'
                 page.tap('#drawer-close')
             page.tap('#search-open')
             page.fill('#query','不存在')
@@ -128,6 +143,10 @@ with tempfile.TemporaryDirectory() as tmp:
             note.tap()
             page.wait_for_selector('#edit-memo')
             assert page.evaluate("document.activeElement.id==='edit-memo'")
+            page.keyboard.insert_text("立即输入")
+            assert "立即输入" in page.locator('#edit-memo').inner_text()
+            page.keyboard.press('Control+z')
+            assert "立即输入" not in page.locator('#edit-memo').inner_text()
             page.tap('#edit-cancel')
             page.evaluate("""() => {
               const card=document.querySelector('#feed article');
@@ -147,6 +166,26 @@ with tempfile.TemporaryDirectory() as tmp:
                 for(const type of ['pointerdown','pointerup'])
                   body.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',
                     isPrimary:true,pointerId:id,clientX:r.left+40,clientY:r.top+10}));
+              }
+              function paired(id,release){
+                const init={bubbles:true,cancelable:true,pointerType:'touch',isPrimary:true,
+                  pointerId:id,clientX:r.left+40,clientY:r.top+10};
+                const t=new Touch({...init,identifier:id,target:body});
+                body.dispatchEvent(new PointerEvent('pointerdown',init));
+                body.dispatchEvent(new TouchEvent('touchstart',{...init,touches:[t],changedTouches:[t]}));
+                body.dispatchEvent(new PointerEvent('pointerup',init));
+                if(document.querySelector('#edit-memo'))throw Error('focused before touchend');
+                if(release==='click')body.dispatchEvent(new MouseEvent('click',{...init,detail:1}));
+                else body.dispatchEvent(new TouchEvent('touchend',{...init,touches:[],changedTouches:[t]}));
+              }
+              for(const release of ['touchend','click']){
+                paired(11,release);
+                if(document.querySelector('#edit-memo'))throw Error('duplicate tap');
+                paired(12,release);
+                const field=document.querySelector('#edit-memo');
+                if(!field||document.activeElement!==field||!field.contains(getSelection().anchorNode))
+                  throw Error('editor did not receive synchronous focus from '+release);
+                document.querySelector('#edit-cancel').click();
               }
               pointer(3);
               if(document.querySelector('#edit-memo'))throw Error('single pointer opened editor');
@@ -177,7 +216,9 @@ with tempfile.TemporaryDirectory() as tmp:
             assert page.locator('#edit-memo .journal-tag').inner_text()=='#项目/学习'
             page.set_viewport_size({'width':390,'height':420})
             expect(page.locator('#edit-save')).to_be_in_viewport(ratio=1)
-            assert page.locator('#edit-editor').bounding_box()['y']>55
+            box=page.locator('#edit-editor').bounding_box()
+            assert 0<=box['y']<=26 and box['height']>=390,box
+            assert page.locator('#edit-memo').bounding_box()['height']>275
             assert page.locator('#edit-editor [title="圆点"] svg').is_visible()
             page.tap('#edit-expand')
             assert page.locator('#edit-expand').inner_text()=='缩小'
@@ -190,7 +231,9 @@ with tempfile.TemporaryDirectory() as tmp:
             page.fill('#edit-memo','#学习')
             page.locator('#edit-suggest').get_by_text('项目/学习',exact=True).tap()
             assert page.evaluate("document.querySelector('#edit-memo').value")=='#项目/学习 '
-            page.touchscreen.tap(80,90)
+            page.touchscreen.tap(80,6)
+            assert page.locator('.focus-layer').is_visible()
+            page.tap('#edit-cancel')
             assert not page.locator('.focus-layer').count()
             page.locator('#feed article .body').dblclick()
             page.wait_for_selector('#edit-memo')
@@ -261,7 +304,10 @@ with tempfile.TemporaryDirectory() as tmp:
             page.tap('#expand')
             page.tap('#expand')
             assert page.locator('#collapse').count()==0
-            page.tap('#feed .body')
+            assert page.locator('#dock').bounding_box()['y']<=26
+            page.touchscreen.tap(80,6)
+            assert page.locator('#compose-actions').is_visible()
+            page.tap('#new-fold')
             assert not page.locator('#compose-actions').is_visible()
             assert page.evaluate("document.activeElement.id !== 'memo'")
             assert memo.evaluate('e=>e.value')=='离线记录 #笔记'
