@@ -547,7 +547,11 @@
       }catch{offset=n.text.length}
       cancelTaps();
       window.getSelection()?.removeAllRanges();
-      edit(n,a,offset);
+      const line=body?.querySelector(".rich-line");
+      const anchor=event.target.closest(".rich-line")||line;
+      const index=anchor?Array.prototype.indexOf.call(anchor.parentElement.children,anchor):-1;
+      const source=anchor&&narrow.matches?{index,rect:anchor.getBoundingClientRect()}:null;
+      edit(n,a,offset,source);
     };
     if (!nested) {
       let check = el(h, "input");
@@ -720,7 +724,23 @@
     draft();
   }
   const editDrafts=new Map();
-  function edit(n,a,offset=n.text.length) {
+  // Match the tapped line in viewport coordinates. Only move the live editor:
+  // no duplicate content, delayed focus or scroll changes during keyboard opening.
+  function liftNote(form,area,source){
+    if(!source||!form.animate||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    const line=area.children[source.index];
+    if(!line?.classList.contains("rich-line"))return;
+    const dest=line.getBoundingClientRect(), clip=area.getBoundingClientRect();
+    if(dest.bottom<=clip.top||dest.top>=clip.bottom)return;
+    const dx=source.rect.left-dest.left, dy=source.rect.top-dest.top;
+    if(Math.abs(dy)<4)return;
+    form.animate([
+      {transform:`translate3d(${dx}px,${dy}px,0)`},
+      {transform:"translate3d(0,0,0)"}
+    ],{id:"journal-lift",duration:260,easing:"cubic-bezier(.22,.72,.24,1)"});
+  }
+
+  function edit(n,a,offset=n.text.length,source=null) {
     if(activeCard)return;
     if(photoBusy||busy)return notify("正在保存，请稍后再试");
     const form=blankEditor.cloneNode(true), fields={};
@@ -771,6 +791,7 @@
     area.focus({preventScroll:true});
     if(document.activeElement!==area)area.focus();
     try{area.setSelectionRange(offset,offset)}catch{area.focus()}
+    if(!prior||prior.text===n.text)liftNote(form,area,source);
     // A synthesized click from the opening tap can land on the new backdrop.
     let backdropPressed=false;
     panel.shell.addEventListener("pointerdown",e=>{backdropPressed=e.target===panel.shell});

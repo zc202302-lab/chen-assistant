@@ -138,6 +138,29 @@ with tempfile.TemporaryDirectory() as tmp:
             # Exercise actual touch delivery in addition to the native dblclick path.
             page.set_viewport_size({'width':390,'height':844})
             note=page.locator('#feed .body').first
+            for preference in ['no-preference','reduce']:
+                page.emulate_media(reduced_motion=preference)
+                page.evaluate("""reduce => {
+                    const line=document.querySelector('#feed .body .rich-line');
+                    const card=line.closest('article');
+                    const before=line.getBoundingClientRect();
+                    card.ondblclick({target:line,clientX:before.left+3,clientY:before.top+4});
+                    const editor=document.querySelector('#edit-editor');
+                    const lift=editor.getAnimations().find(a=>a.id==='journal-lift');
+                    if(document.activeElement.id!=='edit-memo')throw Error('focus delayed');
+                    if(reduce){
+                        if(lift)throw Error('motion preference ignored');
+                    }else{
+                        if(!lift)throw Error('missing note lift');
+                        lift.pause();
+                        const y=t=>{lift.currentTime=t;return editor.querySelector('.rich-line').getBoundingClientRect().top};
+                        const start=y(0),mid=y(100),end=y(260);
+                        if(Math.abs(start-before.top)>2||!(start>mid&&mid>end))throw Error(JSON.stringify({start,mid,end,before}));
+                        lift.cancel();
+                    }
+                    document.querySelector('#edit-cancel').click();
+                }""",preference=='reduce')
+            page.emulate_media(reduced_motion='no-preference')
             note.tap()
             assert not page.locator('.focus-layer').count()
             note.tap()
