@@ -438,7 +438,8 @@
       root.classList.contains("drawer")||document.hidden;
   }
   // Pointer and touch events for one physical press share a single contact.
-  // Accept whichever release arrives first; the other cannot count as a tap.
+  // For paired events, open during touchend so keyboard focus stays within
+  // the touch gesture. Pointer-only devices retain their own release path.
   function beginTap(e,t,source,id){
     const card=e.target.closest("article[data-note]");
     if(!card||tapBlocked()||e.target.closest(tapExclusions)){
@@ -484,7 +485,13 @@
     if(contact?.pointer===e.pointerId)cancelTaps();
   },capture);
   feed.addEventListener("pointerup",e=>{
-    if(e.pointerType!=="mouse")finishTap(e,e,"pointer",e.pointerId);
+    if(e.pointerType==="mouse"||contact?.pointer!==e.pointerId)return;
+    if(contact.touch!==undefined){
+      if(moved(e)){cancelTaps();return}
+      contact.release={clientX:e.clientX,clientY:e.clientY};
+      return;
+    }
+    finishTap(e,e,"pointer",e.pointerId);
   },{capture:true,passive:false});
   feed.addEventListener("touchstart",e=>{
     if(e.touches.length!==1){cancelTaps();return}
@@ -497,12 +504,17 @@
   feed.addEventListener("touchcancel",cancelTaps,capture);
   feed.addEventListener("touchend",e=>{
     if(e.touches.length){cancelTaps();return}
-    if(activeCard&&e.cancelable)e.preventDefault();
+
     const t=e.changedTouches[0];
     if(t)finishTap(e,t,"touch",t.identifier);
   },{capture:true,passive:false});
   // Some WebViews send click detail but no native dblclick.
   feed.addEventListener("click",e=>{
+    // Some embedded browsers deliver pointerup and click but omit touchend.
+    if(contact?.release&&contact.card===e.target.closest("article")&&!e.target.closest(tapExclusions)){
+      finishTap(e,contact.release,"pointer",contact.pointer);
+      if(activeCard)return;
+    }
     if(e.detail===2&&!tapBlocked()&&!e.target.closest(tapExclusions)){
       e.target.closest("article[data-note]")?.ondblclick?.(e);
     }
@@ -755,7 +767,9 @@
     tagHints(area,input,fields.suggest,form);
     panel.shell.append(form);
     activeCard=a;
+    // Finish mounting and focus in the same user event, before any async work.
     area.focus({preventScroll:true});
+    if(document.activeElement!==area)area.focus();
     try{area.setSelectionRange(offset,offset)}catch{area.focus()}
     // A synthesized click from the opening tap can land on the new backdrop.
     let backdropPressed=false;
@@ -1380,7 +1394,9 @@
         r.setStart(...point(a));
         if(a===b)r.collapse(true);else r.setEnd(...point(b));
       }
-      const sel=getSelection();sel.removeAllRanges();sel.addRange(r);
+      const sel=getSelection();
+      if(r.collapsed)sel.collapse(r.startContainer,r.startOffset);
+      else{sel.removeAllRanges();sel.addRange(r)}
       const box=r.getBoundingClientRect(),view=area.getBoundingClientRect();
       if(box.height&&box.bottom>view.bottom)area.scrollTop+=box.bottom-view.bottom+4;
       else if(box.height&&box.top<view.top)area.scrollTop-=view.top-box.top+4;

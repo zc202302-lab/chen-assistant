@@ -128,6 +128,10 @@ with tempfile.TemporaryDirectory() as tmp:
             note.tap()
             page.wait_for_selector('#edit-memo')
             assert page.evaluate("document.activeElement.id==='edit-memo'")
+            page.keyboard.insert_text("立即输入")
+            assert "立即输入" in page.locator('#edit-memo').inner_text()
+            page.keyboard.press('Control+z')
+            assert "立即输入" not in page.locator('#edit-memo').inner_text()
             page.tap('#edit-cancel')
             page.evaluate("""() => {
               const card=document.querySelector('#feed article');
@@ -147,6 +151,26 @@ with tempfile.TemporaryDirectory() as tmp:
                 for(const type of ['pointerdown','pointerup'])
                   body.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',
                     isPrimary:true,pointerId:id,clientX:r.left+40,clientY:r.top+10}));
+              }
+              function paired(id,release){
+                const init={bubbles:true,cancelable:true,pointerType:'touch',isPrimary:true,
+                  pointerId:id,clientX:r.left+40,clientY:r.top+10};
+                const t=new Touch({...init,identifier:id,target:body});
+                body.dispatchEvent(new PointerEvent('pointerdown',init));
+                body.dispatchEvent(new TouchEvent('touchstart',{...init,touches:[t],changedTouches:[t]}));
+                body.dispatchEvent(new PointerEvent('pointerup',init));
+                if(document.querySelector('#edit-memo'))throw Error('focused before touchend');
+                if(release==='click')body.dispatchEvent(new MouseEvent('click',{...init,detail:1}));
+                else body.dispatchEvent(new TouchEvent('touchend',{...init,touches:[],changedTouches:[t]}));
+              }
+              for(const release of ['touchend','click']){
+                paired(11,release);
+                if(document.querySelector('#edit-memo'))throw Error('duplicate tap');
+                paired(12,release);
+                const field=document.querySelector('#edit-memo');
+                if(!field||document.activeElement!==field||!field.contains(getSelection().anchorNode))
+                  throw Error('editor did not receive synchronous focus from '+release);
+                document.querySelector('#edit-cancel').click();
               }
               pointer(3);
               if(document.querySelector('#edit-memo'))throw Error('single pointer opened editor');
