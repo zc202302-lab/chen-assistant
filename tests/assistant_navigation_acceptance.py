@@ -170,6 +170,20 @@ with tempfile.TemporaryDirectory() as tmp:
                             throw Error('incorrect return position');
                         back.cancel();
                     }
+                    // Simulate browser scrolling during keyboard dismissal.
+                    const feed=document.querySelector('#feed');
+                    const top=feed.getBoundingClientRect().top;
+                    const y=scrollY;
+                    const space=document.createElement('div');
+                    space.style.height='150vh';
+                    document.querySelector('#journal').append(space);
+                    window.scrollTo({top:y+90,behavior:'instant'});
+                    if(scrollY===y||Math.abs(feed.getBoundingClientRect().top-top)>1)
+                        throw Error(JSON.stringify({y,scrollY,top,after:feed.getBoundingClientRect().top,position:getComputedStyle(feed).position,height:document.documentElement.scrollHeight}));
+                    window.dispatchEvent(new Event('pointerdown'));
+                    if(scrollY!==y||feed.style.position||Math.abs(feed.getBoundingClientRect().top-top)>1)
+                        throw Error('feed restoration failed');
+                    space.remove();
                 }""",preference=='reduce')
             page.emulate_media(reduced_motion='no-preference')
             note.tap()

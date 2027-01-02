@@ -744,9 +744,41 @@
     ],{id,duration:260,easing:"cubic-bezier(.22,.72,.24,1)"});
   }
 
+  // Safari may pan the page while dismissing the keyboard. Keep the live
+  // feed in screen coordinates until the return motion and keyboard settle.
+  let releaseFeed=null;
+  function holdFeed(origin,y){
+    const view=window.visualViewport;
+    const spacer=document.createElement("div");
+    spacer.style.height=feed.offsetHeight+"px";
+    feed.before(spacer);
+    feed.style.left=origin.left+"px";
+    feed.style.width=origin.width+"px";
+    feed.style.position="fixed";
+    const align=()=>{feed.style.top=origin.top+(view?.offsetTop||0)+"px"};
+    align();
+    view?.addEventListener("scroll",align);
+    view?.addEventListener("resize",align);
+    const events=["pointerdown","touchstart","wheel","keydown","pagehide"];
+    const timer=setTimeout(release,420);
+    function release(){
+      clearTimeout(timer);
+      for(const name of events)window.removeEventListener(name,release,true);
+      view?.removeEventListener("scroll",align);
+      view?.removeEventListener("resize",align);
+      for(const key of ["position","left","width","top"])feed.style.removeProperty(key);
+      spacer.remove();
+      window.scrollTo({top:y,behavior:"instant"});
+      releaseFeed=null;
+    }
+    releaseFeed=release;
+    for(const name of events)window.addEventListener(name,release,{capture:true,passive:true});
+  }
+
   function edit(n,a,offset=n.text.length,source=null) {
     if(activeCard)return;
     if(photoBusy||busy)return notify("正在保存，请稍后再试");
+    releaseFeed?.();
     for(const animation of a.getAnimations?.()||[])
       if(animation.id==="journal-return")animation.cancel();
     const form=blankEditor.cloneNode(true), fields={};
@@ -782,6 +814,7 @@
       if(f?.type.startsWith("image/")){e.preventDefault();picture(f,replacePhoto)}
     };
 
+    const feedOrigin=feed.getBoundingClientRect();
     const originY=scrollY, originTop=a.getBoundingClientRect().top;
     const panel=focusNote(form,fields,n);
     if(prior){
@@ -813,7 +846,7 @@
         }
     function warn(e){e.preventDefault();e.returnValue=""}
     window.addEventListener("beforeunload",warn);
-    function close(){
+    function close(fold=false){
       // Capture before blur. Animate the restored card, independent of the
       // keyboard-driven sheet height and without delaying draft persistence.
       const moving=source&&narrow.matches&&a.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -827,6 +860,7 @@
       activeCard=null;
       panel.remove();
       if(ready&&notes.find(item=>item.id===n.id)!==n)render();
+      if(fold&&narrow.matches&&a.isConnected&&feedOrigin.width)holdFeed(feedOrigin,originY);
       scrollTo(0,originY);
       if(!from||!a.isConnected)return;
       const body=a.querySelector(".body");
@@ -843,7 +877,7 @@
         editDrafts.set(draftId,{text:area.value,labels:input.value,photo,pos:area.selectionStart});
       }else editDrafts.delete(draftId);
       remember("edit:"+draftId,editDrafts.get(draftId)||null);
-      close();
+      close(true);
     };
     save.onclick=()=>mutate(async()=>{
       if(!area.value.trim())return notify("请先输入正文");
